@@ -82,6 +82,15 @@ class Membership(Base):
     user: Mapped[User] = relationship(back_populates="memberships")
 
 
+class InviteLink(Base):
+    """Someone's own app invite, /invite/<token>. It lets friends sign in the first time; it joins no group."""
+
+    __tablename__ = "invite_links"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    token: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+
+
 class Invite(Base):
     """An email invite to a group. Also lets that email sign in the first time."""
 

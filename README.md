@@ -41,7 +41,8 @@ They use a throwaway SQLite file. To test on Postgres 16, like production, set `
 
 - **Your glasses belong to you.** Log once, and the same numbers show in every group you're in.
 - **Groups:** anyone can create one (they become **owner**). Owners can make people **captains**. Owners and captains invite by email, share link or QR code, and remove members. **Members** log their own glasses.
-- **Invite-only:** you can sign in only if you're in `ADMIN_EMAILS`, have an email invite, or arrive through a group link.
+- **Invite-only:** you can sign in only if you're in `ADMIN_EMAILS`, have an email invite, or arrive through a group link or a friend's invite link. Everyone has their own invite link under **Me** and **Groups**, and can replace it to stop the old one.
+- **Privacy page:** `/privacy` is public, and the Google sign-in screen links to it. Update it when the app starts storing or sharing something new.
 - **App admin** (`ADMIN_EMAILS`): sees everyone and can remove access.
 - **Private health area** (only the person themself can see it): body details with BMI, a food diary (typed or spoken, counted by Claude or the built-in food list), steps, workouts, sleep, vitamins, body measurements over time and, for adults who switch it on, alcohol.
 - **Daily goals** on the Today screen: water, protein, fibre, movement, sleep and vitamins. Each person picks which ones count and can change the targets. Alcohol and body measurements are never goals and never scored. Sleep, vitamins, alcohol and tape measurements are not sent to Claude; the newest weight updates the profile, which the plan coach uses.

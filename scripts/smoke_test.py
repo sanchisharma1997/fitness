@@ -38,6 +38,9 @@ assert "<div id=" in call("GET", "/").text, "the web page is missing"
 login = call("POST", "/api/auth/dev", json={"email": "admin@example.com", "name": "Admin", "timezone": "UTC"}).json()
 http.headers["Authorization"] = f"Bearer {login['token']}"
 call("GET", "/api/me")
+invite = call("GET", "/api/me/invite-link").json()["link"].rsplit("/invite/", 1)[1]
+friend = call("POST", "/api/auth/dev", json={"email": "friend@example.com", "name": "Friend", "join_token": invite, "timezone": "UTC"}).json()
+assert friend["user"]["role"] == "user", "the invite link did not let a friend in"
 group = call("POST", "/api/groups", json={"name": "Smoke test"}).json()["id"]
 call("GET", f"/api/groups/{group}")
 today = datetime.now(timezone.utc).date().isoformat()

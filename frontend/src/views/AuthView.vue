@@ -13,7 +13,7 @@ const busy = ref(false)
 const cfg = ref(null)
 const gbtn = ref(null)
 const dev = ref({ email: '', name: '' })
-const joinToken = (String(route.query.next || '').match(/^\/join\/([\w-]+)/) || [])[1] || null
+const [, linkKind, joinToken = null] = String(route.query.next || '').match(/^\/(join|invite)\/([\w-]+)/) || []
 const demo = ref(3)
 const timer = setInterval(() => (demo.value = demo.value >= 10 ? 1 : demo.value + 1), 1300)
 onBeforeUnmount(() => clearInterval(timer))
@@ -30,7 +30,7 @@ async function finish(path, body) {
   try {
     const { token, user } = await api(path, { method: 'POST', body: { ...body, join_token: joinToken, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } })
     saveSession(token, user)
-    if (!route.query.next) {
+    if (!route.query.next || linkKind === 'invite') {
       // First time here? Start with the private health profile.
       const me = await api('/me').catch(() => null)
       if (me && !me.has_health_profile) return router.replace('/health/setup?first=1')
@@ -101,10 +101,10 @@ onMounted(async () => {
         <div class="glass-wrap"><WaterGlass :value="demo" :target="10" :size="80" /></div>
         <h2 class="fun-title text-center">Jump in</h2>
         <v-alert v-if="joinToken" type="success" variant="tonal" rounded="lg" class="mb-4" icon="mdi-party-popper" density="compact">
-          You've got a group invite! Sign in to jump in.
+          You've got {{ linkKind === 'join' ? 'a group invite' : 'an invite' }}! Sign in with Google to jump in.
         </v-alert>
         <p class="text-center text-medium-emphasis mb-5">
-          Sign in with your Google account (Gmail). {{ APP_NAME }} is invite-only: you need an email invite or a group link.
+          Sign in with your Google account (Gmail). {{ APP_NAME }} is invite-only<template v-if="!joinToken">: ask a friend for their invite link</template>.
         </p>
 
         <div class="d-flex justify-center" style="min-height: 44px">
@@ -140,7 +140,7 @@ onMounted(async () => {
         <p class="mb-0">{{ h.text }}</p>
       </div>
     </v-card>
-    <p class="private"><v-icon icon="mdi-lock" size="18" /> Your food diary, weight and body details stay private. Your groups never see them.</p>
+    <p class="private"><v-icon icon="mdi-lock" size="18" /> Your food diary, weight and body details stay private. Your groups never see them. <RouterLink to="/privacy">Privacy</RouterLink></p>
   </v-container>
 </template>
 
@@ -159,6 +159,7 @@ onMounted(async () => {
 .habit { display: flex; flex-direction: column; gap: 10px; }
 .emo { font-size: 44px; line-height: 1; display: inline-block; width: fit-content; animation: wig 1.6s ease-in-out infinite; animation-delay: var(--d); transform-origin: 50% 90%; }
 .private { grid-column: 1 / -1; text-align: center; margin: 8px 0 0; }
+.private a { color: inherit; font-weight: 800; }
 @keyframes wig { 0%, 60%, 100% { transform: rotate(0); } 15%, 45% { transform: rotate(-10deg); } 30% { transform: rotate(10deg); } }
 @media (max-width: 800px) {
   .hero { padding-top: 28px; }
