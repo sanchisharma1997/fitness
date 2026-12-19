@@ -291,6 +291,10 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
             <div class="text-caption font-weight-bold">Day {{ myPlan.day_number }} · {{ myPlan.plan.title }}</div>
             <div class="fun-title text-h6 text-truncate">Today: {{ myPlan.today_move.activity }}{{ myPlan.today_move.minutes ? ` · ${myPlan.today_move.minutes} min` : '' }}</div>
           </template>
+          <template v-else-if="myPlan.next">
+            <div class="text-caption font-weight-bold">Starts {{ new Date(myPlan.next.started_on + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }) }}</div>
+            <div class="fun-title text-h6 text-truncate">{{ myPlan.next.title }}</div>
+          </template>
           <template v-else>
             <div class="fun-title text-h6">Get a plan</div>
             <div class="text-body-2 text-medium-emphasis">The coach writes 3 plans that fit you. Pick one!</div>

@@ -314,6 +314,8 @@ def dev_login(body: DevLoginIn, db: Session = Depends(get_db)):
 def me(user: User = Depends(current_user), db: Session = Depends(get_db)):
     user.last_seen = datetime.utcnow()
     db.commit()
+    from .coach import start_due_plan
+    start_due_plan(db, user)  # a plan that begins today brings its own water goal
     groups = [
         {"id": m.group.id, "name": m.group.name, "role": m.role, "members": len(m.group.memberships)}
         for m in sorted(user.memberships, key=lambda m: m.joined_at)

@@ -54,13 +54,13 @@ def send_due_reminders(db: Session) -> int:
     for user in db.scalars(select(User).where(User.reminders_on.is_(True))):
         if not is_due(user, now):
             continue
+        from .coach import todays_move  # here, not at the top, to avoid a loop of imports
+        move = todays_move(db, user)  # first: a plan that starts today also changes the water goal
         today = db.scalar(select(Intake).where(Intake.user_id == user.id, Intake.day == user_today(user)))
         glasses = today.glasses if today else 0
         if glasses >= user.daily_target:
             continue
         fact = fact_for(user.fact_index)
-        from .coach import todays_move  # here, not at the top, to avoid a loop of imports
-        move = todays_move(db, user)
         if mailer.send_reminder(user.email, user.name, glasses, user.daily_target, fact, move):
             sent += 1
         # Move the clock on even if sending failed, so we never spam on retries

@@ -261,7 +261,8 @@ class BodyMeasurement(Base):
 
 
 class Plan(Base):
-    """A plan Claude wrote for one person. status: option (one of 3 to pick), active, or old."""
+    """A plan Claude wrote for one person. status: option (one of 3 to pick), next (waiting for
+    its start date), active, or old."""
 
     __tablename__ = "plans"
 

@@ -1,13 +1,13 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { api } from '../api'
+import { api, addDays, mondayOf, parseYmd } from '../api'
 import { chime } from '../fun'
 import { loadMine, entryFor } from '../myWater'
 
 const route = useRoute()
 const loaded = ref(false)
-const info = ref(null) // { coach_on, today, plan, options, day_number, today_move }
+const info = ref(null) // { coach_on, today, plan, next, options, day_number, today_move }
 const hasProfile = ref(true)
 const day = ref(null) // today's food + steps
 const review = ref(null)
@@ -64,16 +64,44 @@ async function suggest() {
   }
 }
 
-async function choose(o) {
-  error.value = ''
+// ---------- when does it start? ----------
+const picked = ref(null) // the plan whose start date is being chosen
+const start = ref('')
+const starting = ref(false)
+const startError = ref('')
+const lastStart = computed(() => addDays(info.value.today, 60))
+const quick = computed(() => {
+  const t = info.value.today
+  const days = [{ t: 'Today', d: t }, { t: 'Tomorrow', d: addDays(t, 1) }, { t: 'Next Monday', d: addDays(mondayOf(t), 7) }]
+  return days.filter((q, i) => days.findIndex((x) => x.d === q.d) === i)
+})
+const niceDay = (d) => (d === info.value.today ? 'today' : parseYmd(d).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }))
+const startOk = computed(() => /^\d{4}-\d{2}-\d{2}$/.test(start.value) && start.value >= info.value.today && start.value <= lastStart.value)
+
+function pickStart(o) {
+  start.value = o.started_on || info.value.today
+  startError.value = ''
+  picked.value = o
+}
+async function choose(o, day) {
+  startError.value = ''
+  starting.value = true
   try {
-    await api(`/me/plan/${o.id}/choose`, { method: 'POST' })
+    await api(`/me/plan/${o.id}/choose`, { method: 'POST', body: { start: day } })
     chime()
+    picked.value = null
+    changing.value = false
     await load()
     window.scrollTo({ top: 0, behavior: 'smooth' })
   } catch (e) {
-    error.value = e.message
+    startError.value = e.message
+  } finally {
+    starting.value = false
   }
+}
+async function dropNext() {
+  await api('/me/plan/next', { method: 'DELETE' })
+  await load()
 }
 
 async function keepCurrent() {
@@ -103,7 +131,8 @@ async function reviewDay() {
 
 const plan = computed(() => info.value?.plan)
 const todayIdx = computed(() => (info.value ? (new Date(info.value.today + 'T12:00').getDay() + 6) % 7 : 0))
-const showOptions = computed(() => !plan.value || changing.value || info.value?.options?.length)
+const later = computed(() => info.value?.next)
+const showOptions = computed(() => (!plan.value && !later.value) || changing.value || info.value?.options?.length)
 const progress = computed(() => {
   if (!plan.value || !day.value) return []
   const t = day.value.totals
@@ -124,9 +153,14 @@ const LEVEL = ['Gentle', 'Balanced', 'Stronger']
   <section class="band">
     <v-container class="narrow">
       <template v-if="plan && !showOptions">
-        <p class="mb-1 font-weight-bold">Day {{ info.day_number }} of your plan</p>
+        <p class="mb-1 font-weight-bold">Day {{ info.day_number }} of your plan · started {{ niceDay(plan.started_on) }}</p>
         <h1 class="fun-title">{{ plan.title }}</h1>
         <p class="mb-0">{{ plan.tagline }}</p>
+      </template>
+      <template v-else-if="later && !showOptions">
+        <p class="mb-1 font-weight-bold">Your plan starts {{ niceDay(later.started_on) }}</p>
+        <h1 class="fun-title">{{ later.title }}</h1>
+        <p class="mb-0">{{ later.tagline }}</p>
       </template>
       <template v-else>
         <h1 class="fun-title">Get a plan</h1>
@@ -167,7 +201,7 @@ const LEVEL = ['Gentle', 'Balanced', 'Stronger']
           <template #loader><v-progress-circular indeterminate size="22" width="3" class="mr-3" />{{ waitMsg }}</template>
         </v-btn>
         <p class="text-caption text-medium-emphasis mt-2 mb-0">Takes about half a minute. Plans are friendly guides, not medical advice. If you have a health condition, check with your doctor.</p>
-        <v-btn v-if="plan && changing" variant="text" class="mt-2" @click="keepCurrent">Keep my current plan</v-btn>
+        <v-btn v-if="(plan || later) && changing" variant="text" class="mt-2" @click="keepCurrent">Keep my current plan</v-btn>
       </v-card>
 
       <template v-if="info.options.length && !changing">
@@ -177,8 +211,8 @@ const LEVEL = ['Gentle', 'Balanced', 'Stronger']
             <v-spacer />
             <v-btn variant="text" prepend-icon="mdi-refresh" @click="changing = true">Different plans</v-btn>
           </div>
-          <p class="text-body-2 text-medium-emphasis mb-0">Your water and step goals switch to the plan you choose.</p>
-          <v-btn v-if="plan" variant="tonal" class="mt-2" @click="keepCurrent">Keep my {{ plan.title }}</v-btn>
+          <p class="text-body-2 text-medium-emphasis mb-0">Your water and step goals switch to the plan on the day it starts.</p>
+          <v-btn v-if="plan || later" variant="tonal" class="mt-2" @click="keepCurrent">Keep my {{ (plan || later).title }}</v-btn>
         </v-card>
         <v-card v-for="(o, i) in info.options" :key="o.id" class="chunky pa-5 option" elevation="0">
           <v-chip size="small" :color="['success', 'primary', 'secondary'][i]" variant="flat" class="mb-2">{{ LEVEL[i] || 'Plan ' + (i + 1) }}</v-chip>
@@ -213,13 +247,42 @@ const LEVEL = ['Gentle', 'Balanced', 'Stronger']
               </v-expansion-panel-text>
             </v-expansion-panel>
           </v-expansion-panels>
-          <v-btn block color="secondary" size="large" prepend-icon="mdi-check" @click="choose(o)">Choose this plan</v-btn>
+          <v-btn block color="secondary" size="large" prepend-icon="mdi-check" @click="pickStart(o)">Choose this plan</v-btn>
         </v-card>
       </template>
     </template>
 
-    <!-- ===== my active plan, today ===== -->
-    <template v-else-if="plan">
+    <!-- ===== a plan waiting for its start date, and my active plan today ===== -->
+    <template v-else>
+      <v-card v-if="later" class="chunky pa-5" elevation="0">
+        <div class="d-flex align-center ga-3 mb-3">
+          <v-icon icon="mdi-calendar-star" size="40" color="secondary" />
+          <div>
+            <div class="text-body-2">{{ plan ? 'Up next' : 'Day 1' }}</div>
+            <div class="fun-title text-h6">{{ plan ? later.title + ' starts ' + niceDay(later.started_on) : 'Starts ' + niceDay(later.started_on) }}</div>
+          </div>
+        </div>
+        <p class="text-body-2 mb-4">From then, your goals are {{ later.water_glasses }} glasses and {{ later.steps.toLocaleString() }} steps a day. {{ plan ? 'Until then, carry on with your current plan.' : 'Until then, your goals stay as they are.' }}</p>
+        <template v-if="!plan">
+          <div class="week mb-4">
+            <div v-for="w in later.week" :key="w.day" class="wday" :class="{ rest: w.minutes <= 15 }" :title="w.how">
+              <div class="text-caption font-weight-bold">{{ w.day }}</div>
+              <div class="wact">{{ w.activity }}</div>
+              <div class="text-caption">{{ w.minutes ? w.minutes + 'm' : '' }}</div>
+            </div>
+          </div>
+          <div v-for="(text, meal) in later.sample_day" :key="meal" class="d-flex ga-2 mb-2">
+            <v-icon :icon="MEAL_ICONS[meal]" color="secondary" size="20" />
+            <div><b class="text-capitalize">{{ meal }}:</b> {{ text }}</div>
+          </div>
+        </template>
+        <div class="d-flex flex-wrap ga-2 mt-3">
+          <v-btn color="secondary" prepend-icon="mdi-calendar" @click="pickStart(later)">Change the date</v-btn>
+          <v-btn v-if="!plan" variant="tonal" prepend-icon="mdi-swap-horizontal" @click="changing = true">Different plans</v-btn>
+          <v-btn variant="text" color="error" @click="dropNext">Cancel it</v-btn>
+        </div>
+      </v-card>
+      <template v-if="plan">
       <v-card class="chunky pa-5 move" elevation="0">
         <div class="text-overline">Today's move</div>
         <div class="d-flex align-center ga-3">
@@ -291,8 +354,26 @@ const LEVEL = ['Gentle', 'Balanced', 'Stronger']
           <v-btn variant="text" color="error" @click="stopPlan">Stop plan</v-btn>
         </div>
       </v-card>
+      </template>
     </template>
   </v-container>
+
+  <v-dialog :model-value="!!picked" max-width="420" @update:model-value="picked = null">
+    <v-card v-if="picked" class="pa-5">
+      <h2 class="fun-title mb-1">When do you want to start?</h2>
+      <p class="text-body-2 mb-4">{{ picked.title }}</p>
+      <div class="d-flex flex-wrap ga-2 mb-4">
+        <v-chip v-for="q in quick" :key="q.d" size="large" :color="start === q.d ? 'secondary' : undefined" :variant="start === q.d ? 'flat' : 'outlined'" :aria-pressed="start === q.d" @click="start = q.d">{{ q.t }}</v-chip>
+      </div>
+      <v-text-field v-model="start" type="date" label="Start date" :min="info.today" :max="lastStart" hint="Up to 60 days ahead" persistent-hint />
+      <v-alert v-if="startError" type="error" variant="tonal" density="compact" rounded="lg" class="mt-3">{{ startError }}</v-alert>
+      <div class="d-flex mt-4">
+        <v-btn variant="text" @click="picked = null">Back</v-btn>
+        <v-spacer />
+        <v-btn color="secondary" :loading="starting" :disabled="!startOk" @click="choose(picked, start)">Start {{ startOk ? niceDay(start) : '' }}</v-btn>
+      </div>
+    </v-card>
+  </v-dialog>
 </template>
 
 <style scoped>

@@ -1,7 +1,8 @@
 """The plan coach (PRIVATE, like everything under /api/me/).
 
   1. "Get a plan": Claude reads your profile and goal and writes 3 different plans.
-  2. You pick one. It becomes your active plan, starting today (Day 1).
+  2. You pick one and the day it starts (Day 1). Until that day it waits as "next", and whatever you
+     were following carries on. Your water and step goals switch on the day it starts.
   3. Each day the app shows that day's workout, meal ideas and targets,
      next to what you actually logged.
   4. "Review my day": Claude looks at the day and gives friendly wins and tips.
@@ -152,7 +153,33 @@ def _plan_out(plan: Plan) -> dict:
             "started_on": plan.started_on.isoformat() if plan.started_on else None, **json.loads(plan.data_json)}
 
 
+def _begin(db: Session, user: User, plan: Plan) -> None:
+    """Make this the plan they follow, and use its targets in the app too. The caller commits."""
+    for old in db.scalars(select(Plan).where(Plan.user_id == user.id, Plan.status == "active", Plan.id != plan.id)):
+        old.status = "old"
+    plan.status = "active"
+    data = json.loads(plan.data_json)
+    user.daily_target = data["water_glasses"]
+    prof = db.scalar(select(HealthProfile).where(HealthProfile.user_id == user.id))
+    if prof:
+        prof.step_goal = data["steps"]
+
+
+def next_plan(db: Session, user: User) -> Optional[Plan]:
+    """The plan waiting for its start date."""
+    return db.scalar(select(Plan).where(Plan.user_id == user.id, Plan.status == "next"))
+
+
+def start_due_plan(db: Session, user: User) -> None:
+    """There is no midnight job: the first look at the app (or reminder) on the day starts the plan."""
+    plan = next_plan(db, user)
+    if plan and plan.started_on <= user_today(user):
+        _begin(db, user, plan)
+        db.commit()
+
+
 def active_plan(db: Session, user: User) -> Optional[Plan]:
+    start_due_plan(db, user)
     return db.scalar(select(Plan).where(Plan.user_id == user.id, Plan.status == "active"))
 
 
@@ -171,13 +198,18 @@ class SuggestIn(BaseModel):
     goal: Optional[str] = Field(None, max_length=300)
 
 
+class ChooseIn(BaseModel):
+    start: Optional[date] = None  # nothing = today
+
+
 @router.get("/plan")
 def my_plan(user: User = Depends(current_user), db: Session = Depends(get_db)):
     plan = active_plan(db, user)
+    later = next_plan(db, user)
     options = db.scalars(select(Plan).where(Plan.user_id == user.id, Plan.status == "option").order_by(Plan.id)).all()
     today = user_today(user)
     out = {"coach_on": claude_ready(), "today": today.isoformat(),
-           "plan": _plan_out(plan) if plan else None, "options": [_plan_out(o) for o in options]}
+           "plan": _plan_out(plan) if plan else None, "next": _plan_out(later) if later else None, "options": [_plan_out(o) for o in options]}
     if plan:
         out["day_number"] = (today - plan.started_on).days + 1
         out["today_move"] = out["plan"]["week"][today.weekday()]
@@ -209,27 +241,35 @@ def suggest_plans(body: SuggestIn, user: User = Depends(current_user), db: Sessi
 
 
 @router.post("/plan/{plan_id}/choose")
-def choose_plan(plan_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def choose_plan(plan_id: int, body: Optional[ChooseIn] = None,
+                user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Pick one of the options, or move the start date of the plan that's waiting."""
     plan = db.get(Plan, plan_id)
-    if not plan or plan.user_id != user.id or plan.status != "option":
+    if not plan or plan.user_id != user.id or plan.status not in ("option", "next"):
         raise HTTPException(404, "That plan isn't here any more. Get fresh plans.")
-    for old in db.scalars(select(Plan).where(Plan.user_id == user.id, Plan.status.in_(["active", "option"]))):
-        if old.id == plan.id:
-            continue
-        if old.status == "active":
-            old.status = "old"
-        else:
-            db.delete(old)
-    plan.status = "active"
-    plan.started_on = user_today(user)
-    data = json.loads(plan.data_json)
-    # Use the plan's targets in the app too
-    user.daily_target = data["water_glasses"]
-    prof = db.scalar(select(HealthProfile).where(HealthProfile.user_id == user.id))
-    if prof:
-        prof.step_goal = data["steps"]
+    today = user_today(user)
+    start = (body.start if body else None) or today
+    if not today <= start <= today + timedelta(days=60):
+        raise HTTPException(400, "Pick a start date from today up to 60 days ahead.")
+    for other in db.scalars(select(Plan).where(
+            Plan.user_id == user.id, Plan.status.in_(["option", "next"]), Plan.id != plan.id)):
+        db.delete(other)
+    plan.started_on = start
+    if start == today:
+        _begin(db, user, plan)
+    else:
+        plan.status = "next"
     db.commit()
     return _plan_out(plan)
+
+
+@router.delete("/plan/next")
+def drop_next(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    plan = next_plan(db, user)
+    if plan:
+        db.delete(plan)
+        db.commit()
+    return {"ok": True}
 
 
 @router.delete("/plan/options")
