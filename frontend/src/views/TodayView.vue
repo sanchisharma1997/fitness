@@ -5,11 +5,13 @@ import { mine, loadMine, entryFor, sip } from '../myWater'
 import WaterGlass from '../components/WaterGlass.vue'
 import HabitTiles from '../components/HabitTiles.vue'
 import StreakCard from '../components/StreakCard.vue'
+import AddedNews from '../components/AddedNews.vue'
 import FlashCard from '../components/FlashCard.vue'
 
 const today = ref(ymd(new Date()))
 const day = ref(today.value)
 const groups = ref([])
+const added = ref([]) // groups a friend put me in
 const party = ref(false)
 const ready = ref(false) // the server knows which day it is for this person
 const error = ref('')
@@ -23,6 +25,7 @@ onMounted(async () => {
     today.value = me.today
     day.value = me.today
     groups.value = me.groups
+    added.value = me.added_to
     ready.value = true
     needsHealth.value = !me.has_health_profile
     await loadMine()
@@ -72,6 +75,7 @@ const label = computed(() =>
 
   <v-container class="lift narrow d-grid">
     <v-alert v-if="error" type="error" variant="tonal" rounded="lg">{{ error }}</v-alert>
+    <AddedNews :news="added" @left="(id) => (groups = groups.filter((g) => g.id !== id))" />
 
     <!-- my glass -->
     <v-card class="chunky pa-5 text-center hero-card" :class="{ party }" elevation="0" :style="{ '--c': session.user?.color || '#1aa7ec' }">

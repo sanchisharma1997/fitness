@@ -32,7 +32,7 @@ function when(iso) {
     <v-container class="narrow">
       <v-btn variant="text" prepend-icon="mdi-arrow-left" class="px-0 mb-1" to="/groups" color="white">Groups</v-btn>
       <h1 class="fun-title">Messages</h1>
-      <p class="mb-0">Private chats with people from your groups. Just you two, no coach.</p>
+      <p class="mb-0">Private chats with your friends and people in your groups. Just you two, no coach.</p>
     </v-container>
   </section>
 
@@ -60,7 +60,7 @@ function when(iso) {
     <div v-else class="text-center pa-6">
       <div class="text-h2 mb-2">💬</div>
       <div class="fun-title text-h6">No chats yet</div>
-      <p class="text-body-2 text-medium-emphasis">{{ data.people.length ? 'Say hi to someone from your groups!' : 'Join or start a group first, then you can message people in it.' }}</p>
+      <p class="text-body-2 text-medium-emphasis">{{ data.people.length ? 'Say hi to one of your people!' : 'Invite a friend or join a group first, then you can message them.' }}</p>
     </div>
   </v-container>
 

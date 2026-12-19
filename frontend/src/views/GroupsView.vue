@@ -3,7 +3,10 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import InviteFriends from '../components/InviteFriends.vue'
 import { api } from '../api'
+import AddedNews from '../components/AddedNews.vue'
 import ChallengePicker from '../components/ChallengePicker.vue'
+import MyPeople from '../components/MyPeople.vue'
+import PeoplePicker from '../components/PeoplePicker.vue'
 
 const router = useRouter()
 const groups = ref(null)
@@ -15,9 +18,20 @@ const kind = ref('water')
 const challenge = ref(null)
 const unread = ref(0)
 
+const added = ref([])
+const people = ref(null)
+const bring = ref([]) // who to add to the new group
+const creating = ref(false)
+
+async function loadPeople() {
+  people.value = await api('/me/people').catch(() => people.value)
+}
 onMounted(async () => {
+  loadPeople()
   try {
-    groups.value = (await api('/me')).groups
+    const me = await api('/me')
+    groups.value = me.groups
+    added.value = me.added_to
     unread.value = (await api('/dm/unread').catch(() => ({ unread: 0 }))).unread
   } catch (e) {
     error.value = e.message
@@ -25,8 +39,11 @@ onMounted(async () => {
   }
 })
 async function create() {
+  if (creating.value) return
+  creating.value = true
   try {
     const { id } = await api('/groups', { method: 'POST', body: { name: name.value } })
+    if (bring.value.length) await api(`/groups/${id}/members`, { method: 'POST', body: { user_ids: bring.value } }).catch(() => {}) // the group page shows who's in
     if (kind.value === 'challenge' && challenge.value?.program) {
       const body = { ...challenge.value, tasks: (challenge.value.tasks || []).filter((t) => t.label.trim()) }
       await api(`/groups/${id}/challenge`, { method: 'POST', body }).catch((e) => (error.value = e.message))
@@ -35,11 +52,14 @@ async function create() {
     router.push('/groups/' + id)
   } catch (e) {
     error.value = e.message
+  } finally {
+    creating.value = false
   }
 }
 function openLink() {
-  const token = link.value.trim().replace(/.*\/join\//, '').replace(/[/?#].*$/, '')
-  if (token) router.push('/join/' + token)
+  const kind = link.value.includes('/invite/') ? 'invite' : 'join' // a friend's own link, or a group's
+  const token = link.value.trim().replace(/.*\/(join|invite)\//, '').replace(/[/?#].*$/, '')
+  if (token) router.push(`/${kind}/${token}`)
 }
 const ROLE = { owner: 'Owner', captain: 'Captain', member: 'Member' }
 const ROLE_COLOR = { owner: 'accent', captain: 'secondary', member: 'primary' }
@@ -55,6 +75,7 @@ const ROLE_COLOR = { owner: 'accent', captain: 'secondary', member: 'primary' }
 
   <v-container class="lift narrow d-grid">
     <v-alert v-if="error" type="error" variant="tonal" rounded="lg">{{ error }}</v-alert>
+    <AddedNews :news="added" @left="(id) => { groups = groups.filter((g) => g.id !== id); loadPeople() }" />
     <v-skeleton-loader v-if="groups === null" type="list-item-avatar-two-line@3" rounded="xl" />
 
     <v-card v-for="g in groups || []" :key="g.id" :to="'/groups/' + g.id" class="chunky gcard" elevation="0">
@@ -76,7 +97,7 @@ const ROLE_COLOR = { owner: 'accent', captain: 'secondary', member: 'primary' }
           <v-badge :model-value="unread > 0" :content="unread" color="error"><v-avatar color="accent" size="48"><v-icon icon="mdi-message-text" size="26" color="black" /></v-avatar></v-badge>
         </template>
         <v-card-title>Messages</v-card-title>
-        <v-card-subtitle>{{ unread ? `${unread} new` : 'Private chats with people from your groups' }}</v-card-subtitle>
+        <v-card-subtitle>{{ unread ? `${unread} new` : 'Private chats with your people' }}</v-card-subtitle>
         <template #append><v-icon icon="mdi-chevron-right" /></template>
       </v-card-item>
     </v-card>
@@ -85,10 +106,12 @@ const ROLE_COLOR = { owner: 'accent', captain: 'secondary', member: 'primary' }
       <div class="fun-title text-h6 mb-1"><v-icon icon="mdi-link-variant" /> Got a link from someone?</div>
       <p class="text-medium-emphasis text-body-2">Paste it here. (Scanning their QR code with your phone camera works too.)</p>
       <form class="d-flex ga-2 align-start" @submit.prevent="openLink">
-        <v-text-field id="paste-link" v-model="link" label="Group link" placeholder="https://…/join/…" hide-details class="flex-grow-1" />
-        <v-btn type="submit" color="primary" size="large" height="48">Join</v-btn>
+        <v-text-field id="paste-link" v-model="link" label="Group or invite link" placeholder="https://…" hide-details class="flex-grow-1" />
+        <v-btn type="submit" color="primary" size="large" height="48">Open</v-btn>
       </form>
     </v-card>
+
+    <MyPeople v-if="people" :people="people" @changed="loadPeople" />
 
     <InviteFriends />
   </v-container>
@@ -97,7 +120,7 @@ const ROLE_COLOR = { owner: 'accent', captain: 'secondary', member: 'primary' }
     <v-card class="pa-2">
       <v-card-title class="fun-title">New group</v-card-title>
       <v-card-text>
-        <p class="text-medium-emphasis mb-4">You'll be the owner. Next you can share a link or QR code, or invite people by email.</p>
+        <p class="text-medium-emphasis mb-4">You'll be the owner. You can add more people later, or share a link.</p>
         <form id="new-group" @submit.prevent="create">
           <v-text-field id="group-name" v-model="name" label="Group name" :placeholder="kind === 'challenge' ? '75 Hard Gang' : 'The Sharma Sippers'" autofocus required maxlength="80" />
           <p class="text-body-2 font-weight-bold mb-2">What kind of group?</p>
@@ -106,12 +129,16 @@ const ROLE_COLOR = { owner: 'accent', captain: 'secondary', member: 'primary' }
             <button type="button" class="kindb" :class="{ on: kind === 'challenge' }" @click="kind = 'challenge'"><span>🏆</span><b>Goal challenge</b><small>75 Hard &amp; more, with a live board</small></button>
           </div>
           <ChallengePicker v-if="kind === 'challenge'" v-model="challenge" />
+          <template v-if="people?.length">
+            <p class="text-body-2 font-weight-bold mt-2 mb-2">Who's coming?</p>
+            <PeoplePicker v-model="bring" :people="people" />
+          </template>
         </form>
       </v-card-text>
       <v-card-actions>
         <v-spacer />
         <v-btn variant="text" @click="dialog = false">Not now</v-btn>
-        <v-btn type="submit" form="new-group" color="secondary" variant="flat" :disabled="!name.trim() || (kind === 'challenge' && !challenge?.program)">Create</v-btn>
+        <v-btn type="submit" form="new-group" color="secondary" variant="flat" :loading="creating" :disabled="!name.trim() || (kind === 'challenge' && !challenge?.program)">Create</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>

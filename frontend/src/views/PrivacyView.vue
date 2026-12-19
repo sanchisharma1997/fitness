@@ -24,11 +24,13 @@ import { session } from '../api'
         <li>Your name, email address, picture, time zone and settings.</li>
         <li>What you log: water, food, activity and goals, and, if you choose to add them, sleep, vitamins, body measurements, alcohol and other body and health details.</li>
         <li>Messages and photos you send to a group or a friend.</li>
+        <li>Who your friends are in the app, and who added you to a group.</li>
       </ul>
 
       <h2 class="fun-title">Who can see it</h2>
       <ul>
         <li><b>Your groups</b> see your name, picture, glasses of water, how many of your daily goals you met (like 4 of 5, never which ones), your streak, any badges you choose to show, the progress of any group challenge you join, and what you post in the chat.</li>
+        <li><b>Your friends</b> see your name and picture, and can message you. You become friends when someone uses your invite link or accepts your email invite to a group. Friends and people you share a group with can add you to a group they run. The app tells you who added you, and you can leave at any time.</li>
         <li><b>Only you</b> see your food diary, sleep, vitamins, alcohol, weight, measurements and other body details in the app.</li>
         <li><b>The app's admin</b> sees a list of the people using the app, with their email and when they were last active. They can remove accounts.</li>
         <li>The people who run the app's server look after the database, so they could technically reach what is stored in it.</li>

@@ -91,6 +91,32 @@ class InviteLink(Base):
     token: Mapped[str] = mapped_column(String(32), unique=True, index=True)
 
 
+class Friendship(Base):
+    """Two people who know each other (see people.py). One row per pair, user_a < user_b."""
+
+    __tablename__ = "friendships"
+    __table_args__ = (UniqueConstraint("user_a", "user_b", name="uq_friends"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_a: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_b: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class GroupArrival(Base):
+    """Someone was added to a group by one of their people, or left it by themselves (see people.py)."""
+
+    __tablename__ = "group_arrivals"
+    __table_args__ = (UniqueConstraint("group_id", "user_id", name="uq_arrival"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    added_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    seen: Mapped[bool] = mapped_column(Boolean, default=False)  # have they been told?
+    left_by_choice: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class Invite(Base):
     """An email invite to a group. Also lets that email sign in the first time."""
 
@@ -452,7 +478,7 @@ class ChallengeEvent(Base):
 
 
 class DirectChat(Base):
-    """A private chat between two people who share a group. user_a < user_b. No coach here."""
+    """A private chat between two friends, or people who share a group. user_a < user_b. No coach here."""
 
     __tablename__ = "direct_chats"
     __table_args__ = (UniqueConstraint("user_a", "user_b", name="uq_direct_pair"),)

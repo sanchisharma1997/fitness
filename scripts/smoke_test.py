@@ -43,6 +43,10 @@ friend = call("POST", "/api/auth/dev", json={"email": "friend@example.com", "nam
 assert friend["user"]["role"] == "user", "the invite link did not let a friend in"
 group = call("POST", "/api/groups", json={"name": "Smoke test"}).json()["id"]
 call("GET", f"/api/groups/{group}")
+assert [p["friend"] for p in call("GET", "/api/me/people").json()] == [True], "the invite link did not make them friends"
+call("POST", f"/api/groups/{group}/members", json={"user_ids": [friend["user"]["id"]]})
+assert len(call("GET", f"/api/groups/{group}").json()["members"]) == 2, "the friend was not added to the group"
+call("DELETE", f"/api/groups/{group}/members/{friend['user']['id']}")  # the crown checks below expect one person
 today = datetime.now(timezone.utc).date().isoformat()
 saved = call("PUT", f"/api/me/intake/{today}", json={"glasses": 3}).json()
 assert saved["glasses"] == 3, saved

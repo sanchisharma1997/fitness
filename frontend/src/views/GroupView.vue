@@ -7,6 +7,7 @@ import { mine, loadMine, entryFor, sip, isSaving } from '../myWater'
 import WaterGlass from '../components/WaterGlass.vue'
 import { APP_NAME } from '../brand'
 import GroupExtras from '../components/GroupExtras.vue'
+import PeoplePicker from '../components/PeoplePicker.vue'
 
 const props = defineProps({ id: String })
 const router = useRouter()
@@ -140,13 +141,39 @@ async function freshLink() {
   })
 }
 
+// ---------- adding my own people ----------
+const addable = ref([])
+const picked = ref([])
+const adding = ref(false)
+async function loadAddable() {
+  if (runner.value) addable.value = await api(`/groups/${props.id}/addable`).catch(() => [])
+}
+async function addPicked() {
+  adding.value = true
+  try {
+    const { added } = await api(`/groups/${props.id}/members`, { method: 'POST', body: { user_ids: picked.value } })
+    const names = addable.value.filter((p) => added.includes(p.id)).map((p) => p.name)
+    toast(names.length === 1 ? `${names[0]} is in!` : `${names.length} people are in!`, 'success')
+    load()
+  } catch (e) {
+    toast(e.message, 'error')
+  } finally {
+    adding.value = false
+    picked.value = []
+    loadAddable()
+  }
+}
+
 // ---------- email invites ----------
 const inviteEmail = ref('')
 const invites = ref([])
 async function loadInvites() {
   if (runner.value) invites.value = await api(`/groups/${props.id}/invites`).catch(() => [])
 }
-watch(runner, loadInvites)
+watch(runner, () => {
+  loadInvites()
+  loadAddable()
+})
 async function sendInvite() {
   try {
     const r = await api(`/groups/${props.id}/invites`, { method: 'POST', body: { email: inviteEmail.value.trim() } })
@@ -177,6 +204,7 @@ const removeMember = (m) =>
   ask(`Remove ${m.name}?`, 'They leave this group. Their glasses stay with them and in their other groups.', 'Remove', async () => {
     await api(`/groups/${props.id}/members/${m.user_id}`, { method: 'DELETE' })
     load()
+    loadAddable()
   })
 const leave = () =>
   ask('Leave this group?', group.value.my_role === 'owner' ? 'A captain (or another member) will take over as owner.' : 'Your glasses stay with you and in your other groups.', 'Leave', async () => {
@@ -331,7 +359,13 @@ function toast(text, color = 'primary') {
     <!-- invite people (owner + captains) -->
     <v-card v-if="runner" class="chunky pa-5" elevation="0">
       <h2 class="fun-title mb-1">Bring people in</h2>
-      <p class="text-medium-emphasis mb-4">Share the link or QR code, or send an email invite.</p>
+      <template v-if="addable.length">
+        <p class="text-medium-emphasis mb-3">Pick from your people. They're in straight away.</p>
+        <PeoplePicker v-model="picked" :people="addable" />
+        <v-btn color="secondary" class="mt-3" prepend-icon="mdi-account-plus" :disabled="!picked.length" :loading="adding" @click="addPicked">{{ picked.length ? `Add ${picked.length}` : 'Add' }}</v-btn>
+        <v-divider class="my-5" />
+      </template>
+      <p class="text-medium-emphasis mb-4">{{ addable.length ? 'Someone new? Share' : 'Share' }} the link or QR code, or send an email invite.</p>
       <div class="share">
         <v-sheet rounded="lg" class="linkbox pa-3 text-body-2">{{ group.share_link }}</v-sheet>
         <div class="d-flex flex-wrap ga-2">

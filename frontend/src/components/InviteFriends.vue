@@ -58,7 +58,7 @@ async function newLink() {
 <template>
   <v-card class="chunky pa-5" elevation="0">
     <h2 class="fun-title mb-1">Invite friends</h2>
-    <p class="text-medium-emphasis text-body-2">Anyone with your link can sign in with their Google account. To bring someone straight into a group, share that group's link instead.</p>
+    <p class="text-medium-emphasis text-body-2">Anyone with your link can sign in with their Google account. They join your people, so you can add them to your groups.</p>
     <v-alert v-if="error" type="error" variant="tonal" density="compact" rounded="lg" class="mb-3">{{ error }}</v-alert>
     <template v-if="link">
       <v-sheet rounded="lg" color="surface-variant" class="linkbox pa-3 mb-3 text-body-2">{{ link }}</v-sheet>

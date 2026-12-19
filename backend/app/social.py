@@ -5,7 +5,7 @@
 - Challenge groups: a group can run one shared goal (75 Hard, get fit...). Each member's own
   goal is linked to the group, and the board shows only numbers: day, today's ticks, streak.
   Never task notes, and never private goals like pregnancy.
-- Private chats: two people who share a group can message each other. No coach, no AI.
+- Private chats: friends, and people who share a group, can message each other. No coach, no AI.
 """
 import json
 from datetime import datetime, timedelta, timezone
@@ -22,6 +22,7 @@ from .auth import current_user
 from .db import get_db
 from .models import (CAPTAIN, OWNER, ChatPresence, DirectChat, DirectMessage, Goal, GroupChallenge, GroupSettings, Membership,
                      User)
+from .people import connected, my_people
 from .reminders import user_today
 
 router = APIRouter(prefix="/api")
@@ -287,14 +288,6 @@ class BlockIn(BaseModel):
     block: bool
 
 
-def _group_ids(db: Session, user_id: int) -> set:
-    return set(db.scalars(select(Membership.group_id).where(Membership.user_id == user_id)))
-
-
-def _share_group(db: Session, a: int, b: int) -> bool:
-    return bool(_group_ids(db, a) & _group_ids(db, b))
-
-
 def _chat(db: Session, user: User, chat_id: int) -> DirectChat:
     c = db.get(DirectChat, chat_id)
     if not c or user.id not in (c.user_a, c.user_b):
@@ -328,10 +321,7 @@ def list_dms(user: User = Depends(current_user), db: Session = Depends(get_db)):
         other = db.get(User, _other(c, user))
         out.append({"id": c.id, "person": _person(other), "last": _dm_out(last, user), "unread": _unread(db, c, user)})
     out.sort(key=lambda x: x["last"]["id"], reverse=True)
-    mine = _group_ids(db, user.id)
-    people = db.scalars(select(User).join(Membership, Membership.user_id == User.id).where(
-        Membership.group_id.in_(mine), User.id != user.id).distinct().order_by(User.name)).all() if mine else []
-    return {"chats": out, "people": [_person(p) for p in people], "unread": sum(c["unread"] for c in out)}
+    return {"chats": out, "people": [_person(p) for p in my_people(db, user)], "unread": sum(c["unread"] for c in out)}
 
 
 @router.get("/dm/unread")
@@ -342,8 +332,8 @@ def dm_unread(user: User = Depends(current_user), db: Session = Depends(get_db))
 
 @router.post("/dm")
 def start_dm(body: DmStart, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    if body.user_id == user.id or not db.get(User, body.user_id) or not _share_group(db, user.id, body.user_id):
-        raise HTTPException(404, "You can message people who are in one of your groups")
+    if body.user_id == user.id or not db.get(User, body.user_id) or not connected(db, user.id, body.user_id):
+        raise HTTPException(404, "You can message your friends and people in your groups")
     a, b = sorted((user.id, body.user_id))
     c = db.scalar(select(DirectChat).where(DirectChat.user_a == a, DirectChat.user_b == b))
     if not c:
@@ -378,7 +368,7 @@ def read_dm(chat_id: int, after: int = 0, typing: bool = False,
     other = db.get(User, _other(c, user))
     return {"person": _person(other), "messages": [_dm_out(m, user) for m in rows], "here": here,
             "blocked": c.blocked_by is not None, "blocked_by_me": c.blocked_by == user.id,
-            "can_send": c.blocked_by is None and _share_group(db, user.id, other.id)}
+            "can_send": c.blocked_by is None and connected(db, user.id, other.id)}
 
 
 @router.post("/dm/{chat_id}")
@@ -386,8 +376,8 @@ def send_dm(chat_id: int, body: DmText, user: User = Depends(current_user), db: 
     c = _chat(db, user, chat_id)
     if c.blocked_by is not None:
         raise HTTPException(403, "Messages are switched off in this chat")
-    if not _share_group(db, user.id, _other(c, user)):
-        raise HTTPException(403, "You're not in a group together any more")
+    if not connected(db, user.id, _other(c, user)):
+        raise HTTPException(403, "You're not friends or in a group together any more")
     since = datetime.utcnow() - timedelta(days=1)
     sent = db.scalar(select(func.count()).select_from(DirectMessage).where(
         DirectMessage.user_id == user.id, DirectMessage.created_at >= since)) or 0

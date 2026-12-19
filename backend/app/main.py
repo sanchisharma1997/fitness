@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import badges, mailer, scores
+from . import badges, mailer, people, scores
 from .brand import APP_NAME
 from .auth import ADMIN_EMAILS, DEV_LOGIN, GOOGLE_CLIENT_ID, current_user, make_token, require_admin, verify_google_credential
 from .db import Base, engine, get_db
@@ -30,7 +30,7 @@ from .tracking import router as tracking_router
 from .health import router as health_router
 from .models import (APP_ADMIN, APP_USER, CAPTAIN, MEMBER, OWNER, Activity, ChatMessage, ChatPhoto, DayReview, FoodEntry, Group, InviteLink,
                      AiUsage, ChatPresence, ChatReport, DirectChat, DirectMessage, Goal, GoalDay, HealthProfile, PhotoFlag,
-                     AlcoholLog, BodyMeasurement, DayScore, EarnedBadge, HabitSettings, Intake, Invite, Membership, Plan, SleepLog, Supplement,
+                     AlcoholLog, BodyMeasurement, DayScore, EarnedBadge, Friendship, GroupArrival, HabitSettings, Intake, Invite, Membership, Plan, SleepLog, Supplement,
                      SupplementLog, User)
 from .reminders import send_due_reminders, user_today
 
@@ -68,6 +68,7 @@ app.include_router(goals_router)  # private: personal goals
 app.include_router(tracking_router)  # private: daily goals, sleep, vitamins, measurements
 app.include_router(scores.router)  # private: daily score, streak and shields
 app.include_router(badges.router)  # private, except badges someone chooses to show
+app.include_router(people.router)  # friends, and adding them to groups
 app.include_router(social_router)  # coach switch, challenges, private chats
 
 COLORS = ["#1aa7ec", "#ff6b4a", "#7b61ff", "#ffb703", "#06b6a4", "#e84393", "#3d5afe", "#f77f00"]
@@ -263,9 +264,9 @@ def sign_in(db: Session, email: str, name: str, picture: Optional[str], sub: Opt
     email = email.lower()
     user = db.scalar(select(User).where(User.email == email))
     invites = db.scalars(select(Invite).where(Invite.email == email, Invite.accepted_at.is_(None))).all()
+    friend_id = db.scalar(select(InviteLink.user_id).where(InviteLink.token == join_token)) if join_token else None
     link_ok = bool(join_token) and (
-        db.scalar(select(Group.id).where(Group.invite_token == join_token)) is not None
-        or db.scalar(select(InviteLink.user_id).where(InviteLink.token == join_token)) is not None)
+        friend_id is not None or db.scalar(select(Group.id).where(Group.invite_token == join_token)) is not None)
     boss = email in ADMIN_EMAILS
 
     if not user:
@@ -290,8 +291,11 @@ def sign_in(db: Session, email: str, name: str, picture: Optional[str], sub: Opt
         if not membership(db, inv.group_id, user):
             db.add(Membership(group_id=inv.group_id, user_id=user.id, role=MEMBER))
         inv.accepted_at = datetime.utcnow()
+    friends = {friend_id, *(inv.invited_by for inv in invites)} - {None}
     user.last_seen = datetime.utcnow()
     db.commit()
+    for other in friends:  # whoever invited them is now a friend
+        people.connect(db, other, user.id)
     return {"token": make_token(user.id), "user": user_out(user)}
 
 
@@ -323,7 +327,7 @@ def me(user: User = Depends(current_user), db: Session = Depends(get_db)):
     ]
     has_health = db.scalar(select(HealthProfile.id).where(HealthProfile.user_id == user.id)) is not None
     return {"user": user_out(user), "groups": groups, "today": user_today(user).isoformat(),
-            "has_health_profile": has_health}
+            "has_health_profile": has_health, "added_to": people.news(db, user)}
 
 
 @app.patch("/api/me")
@@ -524,6 +528,7 @@ def leave_group(group_id: int, user: User = Depends(current_user), db: Session =
             return {"ok": True, "deleted": True}
         heir = next((m for m in others if m.role == CAPTAIN), others[0])
         heir.role = OWNER  # hand the group over to a captain (or the longest-standing member)
+    people.note_left(db, group_id, user.id)
     db.delete(mine)
     db.commit()
     return {"ok": True}
@@ -576,6 +581,7 @@ def join(token: str, user: User = Depends(current_user), db: Session = Depends(g
         raise HTTPException(404, "This link has expired or doesn't exist. Ask for a fresh one.")
     if not membership(db, g.id, user):
         db.add(Membership(group_id=g.id, user_id=user.id, role=MEMBER))
+        people.note_joined(db, g.id, user.id)
         for inv in db.scalars(select(Invite).where(Invite.group_id == g.id, Invite.email == user.email)):
             inv.accepted_at = datetime.utcnow()
         db.commit()
@@ -628,6 +634,10 @@ def admin_remove(user_id: int, user: User = Depends(require_admin), db: Session 
                 db.delete(m.group)
     for inv in db.scalars(select(Invite).where(Invite.invited_by == target.id)):
         inv.invited_by = None
+    for f in db.scalars(select(Friendship).where((Friendship.user_a == target.id) | (Friendship.user_b == target.id))):
+        db.delete(f)
+    for a in db.scalars(select(GroupArrival).where(GroupArrival.added_by == target.id)):
+        a.added_by = None
     for msg in db.scalars(select(ChatMessage).where(ChatMessage.user_id == target.id)):
         for photo in db.scalars(select(ChatPhoto).where(ChatPhoto.message_id == msg.id)):
             db.delete(photo)
@@ -647,7 +657,7 @@ def admin_remove(user_id: int, user: User = Depends(require_admin), db: Session 
             db.delete(row)
         db.delete(s)
     for table in (Intake, HealthProfile, Activity, FoodEntry, Plan, DayReview, AiUsage, PhotoFlag, ChatReport, ChatPresence,
-                  HabitSettings, SleepLog, AlcoholLog, BodyMeasurement, DayScore, EarnedBadge):  # their private data goes too
+                  HabitSettings, SleepLog, AlcoholLog, BodyMeasurement, DayScore, EarnedBadge, GroupArrival):  # their private data goes too
         for row in db.scalars(select(table).where(table.user_id == target.id)):
             db.delete(row)
     db.delete(target)

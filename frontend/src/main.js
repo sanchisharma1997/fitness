@@ -10,6 +10,7 @@ import TodayView from './views/TodayView.vue'
 import GroupsView from './views/GroupsView.vue'
 import GroupView from './views/GroupView.vue'
 import PrivacyView from './views/PrivacyView.vue'
+import InviteView from './views/InviteView.vue'
 import JoinView from './views/JoinView.vue'
 import SettingsView from './views/SettingsView.vue'
 import AdminView from './views/AdminView.vue'
@@ -51,7 +52,7 @@ const router = createRouter({
   routes: [
     { path: '/login', component: AuthView, meta: { open: true } },
     { path: '/privacy', component: PrivacyView, meta: { open: true } },
-    { path: '/invite/:token', component: TodayView, beforeEnter: () => '/' }, // signed out: the login page reads the link first
+    { path: '/invite/:token', component: InviteView, props: true }, // signed out: the login page reads the link first
     { path: '/', component: TodayView },
     { path: '/groups', component: GroupsView },
     { path: '/groups/:id', component: GroupView, props: true },
