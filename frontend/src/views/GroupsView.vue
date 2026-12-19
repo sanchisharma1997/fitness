@@ -96,8 +96,8 @@ const ROLE_COLOR = { owner: 'accent', captain: 'secondary', member: 'primary' }
         <template #prepend>
           <v-badge :model-value="unread > 0" :content="unread" color="error"><v-avatar color="accent" size="48"><v-icon icon="mdi-message-text" size="26" color="black" /></v-avatar></v-badge>
         </template>
-        <v-card-title>Messages</v-card-title>
-        <v-card-subtitle>{{ unread ? `${unread} new` : 'Private chats with your people' }}</v-card-subtitle>
+        <v-card-title>Chats</v-card-title>
+        <v-card-subtitle>{{ unread ? `${unread} new` : 'Your groups and private chats' }}</v-card-subtitle>
         <template #append><v-icon icon="mdi-chevron-right" /></template>
       </v-card-item>
     </v-card>

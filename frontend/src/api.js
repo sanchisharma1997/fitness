@@ -23,10 +23,22 @@ export function setUser(user) {
 }
 
 export function logout() {
+  forgetDevice(session.token)
+  sessionStorage.clear() // unsent messages
   session.token = null
   session.user = null
   localStorage.removeItem(KEY)
   window.google?.accounts?.id?.disableAutoSelect?.()
+}
+
+// The next person on this phone must not get my notifications.
+async function forgetDevice(token) {
+  try {
+    const sub = await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription()
+    if (!sub) return
+    fetch('/api/push', { method: 'DELETE', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {})
+    await sub.unsubscribe()
+  } catch { /* nothing to forget */ }
 }
 
 export async function api(path, { method = 'GET', body } = {}) {

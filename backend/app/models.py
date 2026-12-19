@@ -499,6 +499,47 @@ class DirectMessage(Base):
     chat_id: Mapped[int] = mapped_column(ForeignKey("direct_chats.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     text: Mapped[str] = mapped_column(String(1000))
+    reply_to: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)  # added later: see create_tables() in main.py
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class ChatSeat(Base):
+    """How far someone has read in a group chat, and whether they muted a chat (see rooms.py).
+    Private chats keep how far you've read in direct_chats."""
+
+    __tablename__ = "chat_seats"
+
+    room: Mapped[str] = mapped_column(String(20), primary_key=True)  # 'g:<group id>' or 'd:<chat id>'
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    read: Mapped[int] = mapped_column("read_to", Integer, default=0)
+    muted: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class Reaction(Base):
+    """A small emoji on a message, one per person. It points at a group message or at a private one."""
+
+    __tablename__ = "chat_reactions"
+    __table_args__ = (UniqueConstraint("group_message_id", "user_id", name="uq_reaction_group"),
+                      UniqueConstraint("direct_message_id", "user_id", name="uq_reaction_direct"))
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_message_id: Mapped[Optional[int]] = mapped_column(ForeignKey("chat_messages.id", ondelete="CASCADE"), nullable=True)
+    direct_message_id: Mapped[Optional[int]] = mapped_column(ForeignKey("direct_messages.id", ondelete="CASCADE"), nullable=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    emoji: Mapped[str] = mapped_column(String(10))  # a word from rooms.REACTIONS
+
+
+class PushDevice(Base):
+    """A phone or computer where someone turned notifications on (see push.py)."""
+
+    __tablename__ = "push_devices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    endpoint_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    endpoint: Mapped[str] = mapped_column(String(1000))
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(60))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 

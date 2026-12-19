@@ -42,7 +42,7 @@ watch(() => props.here.map((p) => p.id).join(','), () => {
 </template>
 
 <style scoped>
-.here { position: fixed; left: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; pointer-events: none; }
+.here { position: absolute; left: max(12px, calc(50% - 348px)); bottom: calc(100% + 4px); z-index: 5; pointer-events: none; }
 .faces { display: flex; gap: 6px; align-items: flex-end; }
 .face { display: flex; flex-direction: column; align-items: center; animation: bob 2.4s ease-in-out infinite; animation-delay: var(--d); }
 .ava { width: 46px; height: 46px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); display: grid; place-items: center; overflow: hidden; color: #fff; font-size: 20px; }

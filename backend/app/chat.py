@@ -24,12 +24,12 @@ from sqlalchemy.orm import Session
 
 from .auth import current_user
 from .db import SessionLocal, get_db
-from . import ai
+from . import ai, push, rooms
 from .models import (CAPTAIN, OWNER, ChatKeep, ChatMessage, ChatPhoto, ChatReport, Group, GroupNudge, Intake,
                      Membership, PhotoFlag, User)
 from .nutrition import PHOTO_TYPES, claude_ready
 from .reminders import user_now, user_today
-from .social import coach_on, touch
+from .social import MuteIn, ReactIn, coach_on, reaction_key, touch
 from .streaks import check_group
 
 log = logging.getLogger("chat")
@@ -38,17 +38,20 @@ router = APIRouter(prefix="/api")
 PHOTOS_PER_DAY = 15  # per person, keeps Claude costs small
 COACH_PER_DAY = 30  # @coach answers per group
 NUDGES_PER_DAY = 3  # manual nudges per group
+PAGE = 50  # messages per screenful
 NUDGE_HOUR = 19  # automatic evening nudge
 
 
 class TextIn(BaseModel):
     text: str = Field(..., min_length=1, max_length=1000)
+    reply_to: Optional[int] = None
 
 
 class PhotoIn(BaseModel):
     image: str = Field(..., min_length=100, max_length=3_000_000)
     media_type: str = "image/jpeg"
     caption: Optional[str] = Field(None, max_length=300)
+    reply_to: Optional[int] = None
 
 
 class Said(BaseModel):
@@ -81,17 +84,37 @@ def _hidden_ids(db: Session, ids: List[int]) -> set:
     return reported - kept
 
 
-def _out(m: ChatMessage, hidden: bool = False, moderator: bool = False) -> dict:
+def sender(m: ChatMessage) -> str:
+    return m.user.name if m.user else ("Squad update" if m.kind == "cheer" else "Coach Splash")
+
+
+def _quotes(db: Session, group_id: int, rows: list) -> dict:
+    """The messages these ones answer. A reported one stays hidden here too."""
+    ids = {m.reply_to for m in rows if m.reply_to}
+    if not ids:
+        return {}
+    hidden = _hidden_ids(db, list(ids))
+    return {q.id: {"id": q.id, "user_id": q.user_id, "name": sender(q), "photo": q.kind == "photo" and q.id not in hidden,
+                   "text": "Reported message" if q.id in hidden else q.text[:120]}
+            for q in db.scalars(select(ChatMessage).where(ChatMessage.id.in_(ids), ChatMessage.group_id == group_id))}
+
+
+def _tell_group(db: Session, group: Group, text: str, skip: Optional[int] = None) -> None:
+    push.notify(db, [m.user_id for m in group.memberships if m.user_id != skip], group.name, text,
+                f"/groups/{group.id}/chat", rooms.group_room(group.id))
+
+
+def _out(m: ChatMessage, hidden: bool = False, moderator: bool = False, quotes: Optional[dict] = None) -> dict:
     if hidden and not moderator:
-        return {"id": m.id, "kind": "hidden", "text": HIDDEN_TEXT, "reply_to": None,
+        return {"id": m.id, "kind": "hidden", "text": HIDDEN_TEXT, "reply_to": None, "quote": None,
                 "at": m.created_at.replace(tzinfo=timezone.utc).isoformat(), "user_id": m.user_id,
-                "name": m.user.name if m.user else "Coach Splash", "color": "#9e9e9e", "picture": None,
+                "name": sender(m), "color": "#9e9e9e", "picture": None,
                 "has_photo": False, "reported": True}
     return {
-        "id": m.id, "kind": m.kind, "text": m.text, "reply_to": m.reply_to,
+        "id": m.id, "kind": m.kind, "text": m.text, "reply_to": m.reply_to, "quote": (quotes or {}).get(m.reply_to),
         "at": m.created_at.replace(tzinfo=timezone.utc).isoformat(),
         "user_id": m.user_id,
-        "name": m.user.name if m.user else ("Squad update" if m.kind == "cheer" else "Coach Splash"),
+        "name": sender(m),
         "color": m.user.color if m.user else ("#2a9d8f" if m.kind == "cheer" else "#ffb703"),
         "picture": m.user.picture if m.user else None,
         "has_photo": m.kind == "photo",
@@ -247,8 +270,10 @@ def send_group_nudges(db: Session) -> int:
             continue
         db.add(GroupNudge(group_id=group.id, day=day))  # mark first, so a failure doesn't repeat every minute
         db.commit()
-        if make_nudge(db, group):
+        msg = make_nudge(db, group)
+        if msg:
             sent += 1
+            _tell_group(db, group, f"{sender(msg)}: {msg.text}")
     return sent
 
 
@@ -258,19 +283,32 @@ def send_group_nudges(db: Session) -> int:
 def read_chat(group_id: int, after: int = 0, before: int = 0, typing: bool = False,
               user: User = Depends(current_user), db: Session = Depends(get_db)):
     me = _member(db, group_id, user)
-    here = touch(db, f"g:{group_id}", user, typing)
+    room = rooms.group_room(group_id)
+    seat = rooms.my_seat(db, room, user)
+    read_to, muted = seat.read, seat.muted  # before this visit: where "new messages" starts
+    here = touch(db, room, user, typing)
     q = select(ChatMessage).where(ChatMessage.group_id == group_id)
     if after:
         rows = db.scalars(q.where(ChatMessage.id > after).order_by(ChatMessage.id).limit(100)).all()
     else:
         if before:
             q = q.where(ChatMessage.id < before)
-        rows = db.scalars(q.order_by(ChatMessage.id.desc()).limit(50)).all()[::-1]
+        rows = db.scalars(q.order_by(ChatMessage.id.desc()).limit(PAGE)).all()[::-1]
+    if rows and rows[-1].id > read_to and not before:
+        rooms.my_seat(db, room, user).read = rows[-1].id
+        db.commit()
     mod = me.role in (OWNER, CAPTAIN)
-    hidden = _hidden_ids(db, [m.id for m in rows])
+    live = rooms.live(db, room, user, [m.id for m in rows])
+    hidden = _hidden_ids(db, list({m.id for m in rows} | set(live["ids"])))
+    quotes = _quotes(db, group_id, rows)
     return {
-        "messages": [_out(m, m.id in hidden, mod) for m in rows],
+        "messages": [_out(m, m.id in hidden, mod, quotes) for m in rows],
         "here": here,
+        "more": not after and len(rows) == PAGE,
+        "read_to": read_to,
+        "muted": muted,
+        "hidden": [] if mod else sorted(hidden),
+        **live,
         "can_moderate": mod,
         "coach_on": claude_ready() and coach_on(db, group_id),
     }
@@ -279,8 +317,13 @@ def read_chat(group_id: int, after: int = 0, before: int = 0, typing: bool = Fal
 @router.post("/groups/{group_id}/chat")
 def send_text(group_id: int, body: TextIn, tasks: BackgroundTasks,
               user: User = Depends(current_user), db: Session = Depends(get_db)):
-    _member(db, group_id, user)
-    msg = ChatMessage(group_id=group_id, user_id=user.id, kind="text", text=body.text.strip())
+    me = _member(db, group_id, user)
+    if not body.text.strip():
+        raise HTTPException(400, "Write something first")
+    msg = ChatMessage(group_id=group_id, user_id=user.id, kind="text", text=body.text.strip(), reply_to=body.reply_to)
+    quotes = _quotes(db, group_id, [msg])
+    if body.reply_to not in quotes:
+        msg.reply_to = None  # deleted meanwhile, or from another chat
     db.add(msg)
     db.commit()
     if "@coach" in msg.text.lower() and ai.looks_like_injection(msg.text):
@@ -291,13 +334,15 @@ def send_text(group_id: int, body: TextIn, tasks: BackgroundTasks,
             ChatMessage.group_id == group_id, ChatMessage.kind == "coach", ChatMessage.created_at >= since)) or 0
         if used < COACH_PER_DAY:
             tasks.add_task(answer_coach, msg.id)
-    return _out(msg)
+    out = _out(msg, quotes=quotes)
+    _tell_group(db, me.group, f"{user.name}: {msg.text}", skip=user.id)
+    return out
 
 
 @router.post("/groups/{group_id}/chat/photo")
 def send_photo(group_id: int, body: PhotoIn, tasks: BackgroundTasks,
                user: User = Depends(current_user), db: Session = Depends(get_db)):
-    _member(db, group_id, user)
+    me = _member(db, group_id, user)
     if not ai.ready():
         raise HTTPException(503, "Photo sharing needs the coach switched on, because every photo is checked first.")
     if body.caption:
@@ -323,15 +368,20 @@ def send_photo(group_id: int, body: PhotoIn, tasks: BackgroundTasks,
             db.commit()
             log.warning("Blocked an unsafe photo (%s) from user %s", check["category"], user.id)
         raise HTTPException(400, check["message"])
-    msg = ChatMessage(group_id=group_id, user_id=user.id, kind="photo", text=(body.caption or "").strip())
+    msg = ChatMessage(group_id=group_id, user_id=user.id, kind="photo", text=(body.caption or "").strip(),
+                      reply_to=body.reply_to)
+    quotes = _quotes(db, group_id, [msg])
+    if body.reply_to not in quotes:
+        msg.reply_to = None
     db.add(msg)
     db.flush()
     db.add(ChatPhoto(message_id=msg.id, media_type=body.media_type, data=raw))
     db.commit()
     if coach_on(db, group_id):
         tasks.add_task(roast_photo, msg.id)
-    out = _out(msg)
+    out = _out(msg, quotes=quotes)
     check_group(db, db.get(Group, group_id))  # a photo may complete today's group streak
+    _tell_group(db, me.group, f"{user.name}: 📷 {out['text'] or 'Photo'}", skip=user.id)
     return out
 
 
@@ -387,7 +437,25 @@ def nudge_now(group_id: int, user: User = Depends(current_user), db: Session = D
     msg = make_nudge(db, me.group)
     if not msg:
         raise HTTPException(502, "The coach is busy right now. Try again in a minute.")
-    return _out(msg)
+    out = _out(msg)
+    _tell_group(db, me.group, f"{sender(msg)}: {msg.text}", skip=user.id)
+    return out
+
+
+@router.put("/groups/{group_id}/chat/{message_id}/reaction")
+def react_message(group_id: int, message_id: int, body: ReactIn, user: User = Depends(current_user),
+                  db: Session = Depends(get_db)):
+    _member(db, group_id, user)
+    msg = db.get(ChatMessage, message_id)
+    if not msg or msg.group_id != group_id or _hidden_ids(db, [message_id]):
+        raise HTTPException(404, "That message isn't here any more")
+    return rooms.react(db, rooms.group_room(group_id), msg.id, user, reaction_key(body))
+
+
+@router.put("/groups/{group_id}/chat/mute")
+def mute_chat(group_id: int, body: MuteIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _member(db, group_id, user)
+    return rooms.set_muted(db, rooms.group_room(group_id), user, body.muted)
 
 
 @router.post("/groups/{group_id}/chat/{message_id}/report")

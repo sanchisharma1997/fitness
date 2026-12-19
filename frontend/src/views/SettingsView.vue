@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
 import { api, session, setUser, logout } from '../api'
 import InviteFriends from '../components/InviteFriends.vue'
+import NotifyCard from '../components/NotifyCard.vue'
 import { soundOn, toggleSound } from '../fun'
 
 const router = useRouter()
@@ -104,6 +105,8 @@ function bye() {
         </button>
       </div>
     </v-card>
+
+    <NotifyCard />
 
     <!-- reminders -->
     <v-card class="chunky pa-5" elevation="0">

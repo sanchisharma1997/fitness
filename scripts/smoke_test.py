@@ -46,6 +46,18 @@ call("GET", f"/api/groups/{group}")
 assert [p["friend"] for p in call("GET", "/api/me/people").json()] == [True], "the invite link did not make them friends"
 call("POST", f"/api/groups/{group}/members", json={"user_ids": [friend["user"]["id"]]})
 assert len(call("GET", f"/api/groups/{group}").json()["members"]) == 2, "the friend was not added to the group"
+hello = call("POST", f"/api/groups/{group}/chat", json={"text": "hello"}).json()
+theirs = {"Authorization": f"Bearer {friend['token']}"}
+call("PUT", f"/api/groups/{group}/chat/{hello['id']}/reaction", json={"emoji": "heart"}, headers=theirs)
+call("GET", f"/api/groups/{group}/chat", headers=theirs)
+chat = call("GET", f"/api/groups/{group}/chat").json()
+assert chat["readers"][0]["read"] == hello["id"] and chat["reactions"][str(hello["id"])][0]["key"] == "heart", chat
+private = call("POST", "/api/dm", json={"user_id": friend["user"]["id"]}).json()["id"]
+first = call("POST", f"/api/dm/{private}", json={"text": "hi"}).json()
+assert call("POST", f"/api/dm/{private}", json={"text": "you there?", "reply_to": first["id"]}).json()["quote"]["text"] == "hi"
+assert call("GET", "/api/dm/unread", headers=theirs).json()["unread"] == 2, "unread messages were not counted"
+assert len(call("GET", "/api/push").json()["key"]) == 87, "notifications have no key"
+assert "showNotification" in call("GET", "/sw.js").text, "the notification script is missing"
 call("DELETE", f"/api/groups/{group}/members/{friend['user']['id']}")  # the crown checks below expect one person
 today = datetime.now(timezone.utc).date().isoformat()
 saved = call("PUT", f"/api/me/intake/{today}", json={"glasses": 3}).json()

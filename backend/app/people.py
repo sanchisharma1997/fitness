@@ -16,6 +16,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from . import push
 from .auth import current_user
 from .db import get_db
 from .models import (CAPTAIN, MEMBER, OWNER, DirectChat, Friendship, Group, GroupArrival, InviteLink, Membership, User)
@@ -176,6 +177,7 @@ def add_people(group_id: int, body: AddIn, user: User = Depends(current_user), d
             db.rollback()
     if not added:
         raise HTTPException(400, "Nobody was added. They may be in already, or need the group's link.")
+    push.notify(db, added, _runner(db, group_id, user).name, f"{user.name} added you to this group", "/groups")
     return {"added": added}
 
 

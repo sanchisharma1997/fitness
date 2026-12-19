@@ -13,11 +13,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import inspect, select, text
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
-from . import badges, mailer, people, scores
+from . import badges, inbox, mailer, people, push, scores
 from .brand import APP_NAME
 from .auth import ADMIN_EMAILS, DEV_LOGIN, GOOGLE_CLIENT_ID, current_user, make_token, require_admin, verify_google_credential
 from .db import Base, engine, get_db
@@ -31,7 +31,7 @@ from .health import router as health_router
 from .models import (APP_ADMIN, APP_USER, CAPTAIN, MEMBER, OWNER, Activity, ChatMessage, ChatPhoto, DayReview, FoodEntry, Group, InviteLink,
                      AiUsage, ChatPresence, ChatReport, DirectChat, DirectMessage, Goal, GoalDay, HealthProfile, PhotoFlag,
                      AlcoholLog, BodyMeasurement, DayScore, EarnedBadge, Friendship, GroupArrival, HabitSettings, Intake, Invite, Membership, Plan, SleepLog, Supplement,
-                     SupplementLog, User)
+                     SupplementLog, User, ChatSeat, PushDevice, Reaction)
 from .reminders import send_due_reminders, user_today
 
 logging.basicConfig(level=logging.INFO)
@@ -69,6 +69,8 @@ app.include_router(tracking_router)  # private: daily goals, sleep, vitamins, me
 app.include_router(scores.router)  # private: daily score, streak and shields
 app.include_router(badges.router)  # private, except badges someone chooses to show
 app.include_router(people.router)  # friends, and adding them to groups
+app.include_router(inbox.router)  # all my chats in one list
+app.include_router(push.router)  # notifications
 app.include_router(social_router)  # coach switch, challenges, private chats
 
 COLORS = ["#1aa7ec", "#ff6b4a", "#7b61ff", "#ffb703", "#06b6a4", "#e84393", "#3d5afe", "#f77f00"]
@@ -123,6 +125,21 @@ def friendly_validation(_req: Request, exc: RequestValidationError):
 @app.on_event("startup")
 def create_tables() -> None:
     Base.metadata.create_all(engine)
+    _add_column("direct_messages", "reply_to", "INTEGER")
+
+
+def _add_column(table: str, column: str, kind: str) -> None:
+    """create_all() never changes a table that already exists, so new columns are added here."""
+    def there() -> bool:
+        return any(c["name"] == column for c in inspect(engine).get_columns(table))
+    if there():
+        return
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {kind} NULL"))
+    except DBAPIError:  # another copy of the app did it at the same moment
+        if not there():
+            raise
 
 
 # ---------- request shapes ----------
@@ -657,7 +674,8 @@ def admin_remove(user_id: int, user: User = Depends(require_admin), db: Session 
             db.delete(row)
         db.delete(s)
     for table in (Intake, HealthProfile, Activity, FoodEntry, Plan, DayReview, AiUsage, PhotoFlag, ChatReport, ChatPresence,
-                  HabitSettings, SleepLog, AlcoholLog, BodyMeasurement, DayScore, EarnedBadge, GroupArrival):  # their private data goes too
+                  HabitSettings, SleepLog, AlcoholLog, BodyMeasurement, DayScore, EarnedBadge, GroupArrival,
+                  ChatSeat, Reaction, PushDevice):  # their private data goes too
         for row in db.scalars(select(table).where(table.user_id == target.id)):
             db.delete(row)
     db.delete(target)

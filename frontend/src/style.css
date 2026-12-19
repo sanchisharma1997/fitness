@@ -1,4 +1,5 @@
 html, body { overflow-x: clip; }
+html.in-chat { overflow: hidden !important; }
 body, .v-application { font-family: Nunito, system-ui, sans-serif !important; }
 h1, h2, h3, .fun-title, .v-card-title, .v-toolbar-title {
   font-family: Fredoka, Nunito, sans-serif !important;

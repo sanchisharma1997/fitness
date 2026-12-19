@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from . import ai
+from . import ai, push, rooms
 from . import programs as P
 from .auth import current_user
 from .db import get_db
@@ -29,6 +29,7 @@ router = APIRouter(prefix="/api")
 
 CHALLENGE_PROGRAMS = ("75hard", "strength", "fit", "lose", "custom")  # never pregnancy / baby goals
 DM_PER_DAY = 300
+PAGE = 50  # messages per screenful
 
 
 def coach_on(db: Session, group_id: int) -> bool:
@@ -280,7 +281,22 @@ class DmStart(BaseModel):
     user_id: int
 
 
+class ReactIn(BaseModel):
+    emoji: Optional[str] = None  # a word from rooms.REACTIONS, or nothing to take it back
+
+
+def reaction_key(body: ReactIn) -> Optional[str]:
+    if body.emoji is not None and body.emoji not in rooms.REACTIONS:
+        raise HTTPException(400, "Pick one of the reactions")
+    return body.emoji
+
+
+class MuteIn(BaseModel):
+    muted: bool
+
+
 class DmText(BaseModel):
+    reply_to: Optional[int] = None
     text: str = Field(..., min_length=1, max_length=1000)
 
 
@@ -299,15 +315,19 @@ def _other(c: DirectChat, user: User) -> int:
     return c.user_b if c.user_a == user.id else c.user_a
 
 
-def _dm_out(m: DirectMessage, me: User) -> dict:
-    return {"id": m.id, "text": m.text, "mine": m.user_id == me.id, "user_id": m.user_id,
-            "at": m.created_at.replace(tzinfo=timezone.utc).isoformat()}
+def _dm_out(m: DirectMessage, me: User, quotes: Optional[dict] = None) -> dict:
+    return {"id": m.id, "text": m.text, "mine": m.user_id == me.id, "user_id": m.user_id, "at": rooms.stamp(m.created_at),
+            "reply_to": m.reply_to, "quote": (quotes or {}).get(m.reply_to)}
 
 
-def _unread(db: Session, c: DirectChat, user: User) -> int:
-    seen = c.read_a if c.user_a == user.id else c.read_b
-    return db.scalar(select(func.count()).select_from(DirectMessage).where(
-        DirectMessage.chat_id == c.id, DirectMessage.id > seen, DirectMessage.user_id != user.id)) or 0
+def _dm_quotes(db: Session, c: DirectChat, rows: list) -> dict:
+    """The messages these ones answer."""
+    ids = {m.reply_to for m in rows if m.reply_to}
+    if not ids:
+        return {}
+    names = {u.id: u.name for u in db.scalars(select(User).where(User.id.in_((c.user_a, c.user_b))))}
+    return {q.id: {"id": q.id, "user_id": q.user_id, "name": names.get(q.user_id, ""), "text": q.text[:120], "photo": False}
+            for q in db.scalars(select(DirectMessage).where(DirectMessage.id.in_(ids), DirectMessage.chat_id == c.id))}
 
 
 @router.get("/dm")
@@ -319,15 +339,16 @@ def list_dms(user: User = Depends(current_user), db: Session = Depends(get_db)):
         if not last:
             continue
         other = db.get(User, _other(c, user))
-        out.append({"id": c.id, "person": _person(other), "last": _dm_out(last, user), "unread": _unread(db, c, user)})
+        out.append({"id": c.id, "person": _person(other), "last": _dm_out(last, user), "unread": rooms.direct_unread(db, user, c)})
     out.sort(key=lambda x: x["last"]["id"], reverse=True)
     return {"chats": out, "people": [_person(p) for p in my_people(db, user)], "unread": sum(c["unread"] for c in out)}
 
 
 @router.get("/dm/unread")
 def dm_unread(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    chats = db.scalars(select(DirectChat).where(or_(DirectChat.user_a == user.id, DirectChat.user_b == user.id))).all()
-    return {"unread": sum(_unread(db, c, user) for c in chats)}
+    """Every open app asks this now and then, so it also tells us that their messages have arrived."""
+    rooms.here_now(db, user)
+    return {"unread": rooms.total_unread(db, user)}
 
 
 @router.post("/dm")
@@ -351,22 +372,28 @@ def leave_dm(chat_id: int, user: User = Depends(current_user), db: Session = Dep
 
 
 @router.get("/dm/{chat_id}")
-def read_dm(chat_id: int, after: int = 0, typing: bool = False,
+def read_dm(chat_id: int, after: int = 0, before: int = 0, typing: bool = False,
             user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = _chat(db, user, chat_id)
     here = touch(db, f"d:{c.id}", user, typing)
+    read_to = c.read_a if c.user_a == user.id else c.read_b  # before this visit: where "new messages" starts
     q = select(DirectMessage).where(DirectMessage.chat_id == c.id)
+    if before:
+        q = q.where(DirectMessage.id < before)
     rows = (db.scalars(q.where(DirectMessage.id > after).order_by(DirectMessage.id).limit(100)).all() if after
-            else db.scalars(q.order_by(DirectMessage.id.desc()).limit(80)).all()[::-1])
-    if rows:
-        top = rows[-1].id
+            else db.scalars(q.order_by(DirectMessage.id.desc()).limit(PAGE)).all()[::-1])
+    if rows and rows[-1].id > read_to and not before:
         if c.user_a == user.id:
-            c.read_a = max(c.read_a, top)
+            c.read_a = rows[-1].id
         else:
-            c.read_b = max(c.read_b, top)
+            c.read_b = rows[-1].id
         db.commit()
+    quotes = _dm_quotes(db, c, rows)
     other = db.get(User, _other(c, user))
-    return {"person": _person(other), "messages": [_dm_out(m, user) for m in rows], "here": here,
+    return {"person": _person(other), "messages": [_dm_out(m, user, quotes) for m in rows], "here": here,
+            "more": not after and len(rows) == PAGE, "read_to": read_to,
+            "muted": rooms.my_seat(db, rooms.direct_room(c.id), user).muted,
+            **rooms.live(db, rooms.direct_room(c.id), user, [m.id for m in rows]),
             "blocked": c.blocked_by is not None, "blocked_by_me": c.blocked_by == user.id,
             "can_send": c.blocked_by is None and connected(db, user.id, other.id)}
 
@@ -383,7 +410,13 @@ def send_dm(chat_id: int, body: DmText, user: User = Depends(current_user), db: 
         DirectMessage.user_id == user.id, DirectMessage.created_at >= since)) or 0
     if sent >= DM_PER_DAY:
         raise HTTPException(429, "That's a lot of messages today! Take a water break 💧")
-    m = DirectMessage(chat_id=c.id, user_id=user.id, text=body.text.strip())
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(400, "Write something first")
+    m = DirectMessage(chat_id=c.id, user_id=user.id, text=text, reply_to=body.reply_to)
+    quotes = _dm_quotes(db, c, [m])
+    if body.reply_to not in quotes:
+        m.reply_to = None  # deleted meanwhile, or from another chat
     db.add(m)
     db.flush()
     if c.user_a == user.id:
@@ -391,7 +424,25 @@ def send_dm(chat_id: int, body: DmText, user: User = Depends(current_user), db: 
     else:
         c.read_b = m.id
     db.commit()
-    return _dm_out(m, user)
+    out = _dm_out(m, user, quotes)
+    push.notify(db, [_other(c, user)], user.name, text, f"/messages/{c.id}", rooms.direct_room(c.id))
+    return out
+
+
+@router.put("/dm/{chat_id}/{message_id}/reaction")
+def react_dm(chat_id: int, message_id: int, body: ReactIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    c = _chat(db, user, chat_id)
+    m = db.get(DirectMessage, message_id)
+    if not m or m.chat_id != c.id:
+        raise HTTPException(404, "That message isn't here any more")
+    if c.blocked_by is not None:
+        raise HTTPException(403, "Messages are switched off in this chat")
+    return rooms.react(db, rooms.direct_room(c.id), m.id, user, reaction_key(body))
+
+
+@router.put("/dm/{chat_id}/mute")
+def mute_dm(chat_id: int, body: MuteIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return rooms.set_muted(db, rooms.direct_room(_chat(db, user, chat_id).id), user, body.muted)
 
 
 @router.delete("/dm/{chat_id}/{message_id}")

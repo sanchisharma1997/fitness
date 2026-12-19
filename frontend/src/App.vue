@@ -1,32 +1,48 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { api, session } from './api'
 import { soundOn, toggleSound } from './fun'
 import { mine } from './myWater'
 import { APP_NAME } from './brand'
+import { checkPush } from './push'
 import WiggleDrop from './components/WiggleDrop.vue'
 
 const route = useRoute()
+const router = useRouter()
 const tab = computed(() => (route.path.startsWith('/groups') || route.path.startsWith('/invite') || route.path.startsWith('/messages') ? '/groups' : route.path.startsWith('/goals') ? '/goals' : route.path.startsWith('/health') || route.path.startsWith('/body') || route.path.startsWith('/plan') ? '/health' : route.path.startsWith('/me') || route.path.startsWith('/badges') || route.path.startsWith('/admin') ? '/me' : '/'))
 const showNav = computed(() => session.token && !route.path.startsWith('/login'))
 const inChat = computed(() => route.path.endsWith('/chat') || /^\/messages\/\d+/.test(route.path)) // chats use the bottom of the screen for typing
 
-// red dot on the Groups tab when someone sent a private message
+// how many messages I haven't read, in all chats I didn't mute
 const unread = ref(0)
 async function checkUnread() {
   if (!session.token || document.visibilityState !== 'visible') return
-  try { unread.value = (await api('/dm/unread')).unread } catch { /* ignore */ }
+  try {
+    unread.value = (await api('/dm/unread')).unread
+    navigator.setAppBadge?.(unread.value)?.catch(() => {}) // the number on the app's icon
+  } catch { /* ignore */ }
 }
 let unreadPoll
-onMounted(() => { checkUnread(); unreadPoll = setInterval(checkUnread, 30000) })
-onBeforeUnmount(() => clearInterval(unreadPoll))
+const opened = (e) => typeof e.data?.open === 'string' && e.data.open.startsWith('/') && router.push(e.data.open) // tapped a notification
+onMounted(() => {
+  checkUnread()
+  unreadPoll = setInterval(checkUnread, 20000)
+  document.addEventListener('visibilitychange', checkUnread)
+  navigator.serviceWorker?.addEventListener('message', opened)
+})
+onBeforeUnmount(() => {
+  clearInterval(unreadPoll)
+  document.removeEventListener('visibilitychange', checkUnread)
+  navigator.serviceWorker?.removeEventListener('message', opened)
+})
+watch(() => session.token, (t) => t && checkPush().catch(() => {}), { immediate: true })
 watch(() => route.path, checkUnread)
 </script>
 
 <template>
   <v-app>
-    <v-app-bar v-if="showNav" color="primary" flat density="comfortable">
+    <v-app-bar v-if="showNav && !inChat" color="primary" flat density="comfortable">
       <template #prepend>
         <v-btn to="/" variant="text" class="logo" :aria-label="`${APP_NAME} home`">
           <WiggleDrop :size="32" color="#fff" :wiggle="false" class="mr-2" />
@@ -34,6 +50,9 @@ watch(() => route.path, checkUnread)
         </v-btn>
       </template>
       <v-spacer />
+      <v-btn to="/messages" icon :aria-label="unread ? `Chats, ${unread} unread` : 'Chats'">
+        <v-badge :model-value="unread > 0" :content="unread > 99 ? '99+' : unread" color="secondary"><v-icon icon="mdi-message-text" /></v-badge>
+      </v-btn>
       <v-btn :icon="soundOn ? 'mdi-volume-high' : 'mdi-volume-off'" variant="text" :aria-label="soundOn ? 'Mute sounds' : 'Turn sounds on'" @click="toggleSound" />
       <v-btn to="/me" icon aria-label="Me and settings">
         <v-avatar size="34" :color="session.user?.color || 'secondary'">
@@ -44,7 +63,7 @@ watch(() => route.path, checkUnread)
     </v-app-bar>
 
     <v-main>
-      <RouterView />
+      <RouterView :key="inChat ? route.path : 'page'" />
       <div v-if="!inChat" style="height: 24px"></div>
     </v-main>
 
@@ -52,7 +71,7 @@ watch(() => route.path, checkUnread)
       <v-btn value="/" to="/"><v-icon icon="mdi-cup-water" /><span>Today</span></v-btn>
       <v-btn value="/health" to="/health"><v-icon icon="mdi-heart-pulse" /><span>Health</span></v-btn>
       <v-btn value="/goals" to="/goals"><v-icon icon="mdi-flag-checkered" /><span>Goals</span></v-btn>
-      <v-btn value="/groups" to="/groups"><v-badge :model-value="unread > 0" dot color="error"><v-icon icon="mdi-account-group" /></v-badge><span>Groups</span></v-btn>
+      <v-btn value="/groups" to="/groups"><v-icon icon="mdi-account-group" /><span>Groups</span></v-btn>
       <v-btn value="/me" to="/me"><v-icon icon="mdi-account-circle" /><span>Me</span></v-btn>
     </v-bottom-navigation>
 
