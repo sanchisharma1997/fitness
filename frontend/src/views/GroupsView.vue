@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import InviteFriends from '../components/InviteFriends.vue'
 import { api } from '../api'
 import ChallengePicker from '../components/ChallengePicker.vue'
 
@@ -88,6 +89,8 @@ const ROLE_COLOR = { owner: 'accent', captain: 'secondary', member: 'primary' }
         <v-btn type="submit" color="primary" size="large" height="48">Join</v-btn>
       </form>
     </v-card>
+
+    <InviteFriends />
   </v-container>
 
   <v-dialog v-model="dialog" max-width="520" scrollable>

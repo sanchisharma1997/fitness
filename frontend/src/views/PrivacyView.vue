@@ -1,0 +1,61 @@
+<script setup>
+// Public page (no sign-in needed). Google links to it from the sign-in screen, so keep it true:
+// update it whenever the app starts storing or sharing something new.
+import { APP_NAME } from '../brand'
+import { session } from '../api'
+</script>
+
+<template>
+  <section class="band">
+    <v-container class="narrow">
+      <v-btn variant="text" prepend-icon="mdi-arrow-left" class="px-0 mb-1" :to="session.token ? '/me' : '/login'" color="white">Back</v-btn>
+      <h1 class="fun-title">Privacy</h1>
+      <p class="mb-0">What {{ APP_NAME }} keeps, who sees it, and how to have it removed.</p>
+    </v-container>
+  </section>
+
+  <v-container class="lift narrow">
+    <v-card class="chunky pa-6 words" elevation="0">
+      <h2 class="fun-title">When you sign in</h2>
+      <p>You sign in with Google. Google gives us your name, email address and profile picture. We never see your Google password, and we can't read your email, contacts or files.</p>
+
+      <h2 class="fun-title">What we keep</h2>
+      <ul>
+        <li>Your name, email address, picture, time zone and settings.</li>
+        <li>What you log: water, food, activity, goals, and the body and health details you choose to add.</li>
+        <li>Messages and photos you send to a group or a friend.</li>
+      </ul>
+
+      <h2 class="fun-title">Who can see it</h2>
+      <ul>
+        <li><b>Your groups</b> see your name, picture, glasses of water, the progress of any group challenge you join, and what you post in the chat.</li>
+        <li><b>Only you</b> see your food diary, weight, body details and other health logs in the app.</li>
+        <li><b>The app's admin</b> sees a list of the people using the app, with their email and when they were last active. They can remove accounts.</li>
+        <li>The people who run the app's server look after the database, so they could technically reach what is stored in it.</li>
+      </ul>
+      <p>We don't sell your information, and there are no ads.</p>
+
+      <h2 class="fun-title">Services that help run the app</h2>
+      <ul>
+        <li><b>Google</b> handles sign-in, hosts the app and its database in the European Union, sends our emails and supplies our fonts.</li>
+        <li><b>Anthropic (Claude)</b> helps when you use a smart feature. To count a meal, write a plan, review your day or check a goal, it gets the text or photo you give it and the details it needs, such as your age, height, weight, food notes or that day's log. In group chats, it checks each photo before others see it, and reads recent messages when the coach replies. Your email address is not sent.</li>
+      </ul>
+
+      <h2 class="fun-title">On your phone or computer</h2>
+      <p>We store your sign-in and a few settings, such as sounds on or off, in your browser. We don't use advertising or tracking cookies.</p>
+
+      <h2 class="fun-title">Changing or removing it</h2>
+      <p>You can delete meals and goals, change your details and leave groups in the app. To have your account and everything in it removed, ask the app's admin, or write to the contact email shown on the Google sign-in screen. We keep your information until then.</p>
+
+      <p class="text-medium-emphasis text-body-2 mb-0">{{ APP_NAME }} is for fun and healthy habits. It isn't medical advice. Last updated 19 December 2026.</p>
+    </v-card>
+  </v-container>
+</template>
+
+<style scoped>
+.narrow { max-width: 720px; }
+.words h2 { margin: 22px 0 6px; }
+.words h2:first-child { margin-top: 0; }
+.words ul { padding-left: 22px; margin-bottom: 12px; }
+.words li { margin-bottom: 6px; }
+</style>

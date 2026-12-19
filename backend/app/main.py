@@ -28,7 +28,7 @@ from .goals import router as goals_router
 from .social import router as social_router
 from .streaks import check_user_groups
 from .health import router as health_router
-from .models import (APP_ADMIN, APP_USER, CAPTAIN, MEMBER, OWNER, Activity, ChatMessage, ChatPhoto, DayReview, FoodEntry, Group,
+from .models import (APP_ADMIN, APP_USER, CAPTAIN, MEMBER, OWNER, Activity, ChatMessage, ChatPhoto, DayReview, FoodEntry, Group, InviteLink,
                      AiUsage, ChatPresence, ChatReport, DirectChat, DirectMessage, Goal, GoalDay, HealthProfile, PhotoFlag,
                      Intake, Invite, Membership, Plan, User)
 from .reminders import send_due_reminders, user_today
@@ -228,7 +228,8 @@ def intake_out(i: Intake) -> dict:
 # The app is closed to strangers. You can get in if you are:
 #   - already a user, or listed in ADMIN_EMAILS (Sanchi), or
 #   - invited to a group by email, or
-#   - arriving with a valid group share link / QR code.
+#   - arriving with a valid group share link / QR code, or
+#   - arriving with a friend's app invite link (/invite/...).
 
 @app.get("/api/config")
 def config():
@@ -251,13 +252,15 @@ def sign_in(db: Session, email: str, name: str, picture: Optional[str], sub: Opt
     email = email.lower()
     user = db.scalar(select(User).where(User.email == email))
     invites = db.scalars(select(Invite).where(Invite.email == email, Invite.accepted_at.is_(None))).all()
-    link_ok = bool(join_token) and db.scalar(select(Group).where(Group.invite_token == join_token)) is not None
+    link_ok = bool(join_token) and (
+        db.scalar(select(Group.id).where(Group.invite_token == join_token)) is not None
+        or db.scalar(select(InviteLink.user_id).where(InviteLink.token == join_token)) is not None)
     boss = email in ADMIN_EMAILS
 
     if not user:
         if not (boss or invites or link_ok):
             raise HTTPException(
-                403, f"{APP_NAME} is invite-only. Ask a friend for their group link or an email invite."
+                403, f"{APP_NAME} is invite-only. Ask a friend for their invite link."
             )
         user = User(email=email, name=(name or email.split("@")[0])[:80], picture=picture,
                     google_sub=sub, role=APP_ADMIN if boss else APP_USER, color=random.choice(COLORS),
@@ -509,6 +512,34 @@ def leave_group(group_id: int, user: User = Depends(current_user), db: Session =
     return {"ok": True}
 
 
+# ---------- inviting friends to the app ----------
+
+def _my_invite_link(db: Session, user: User, fresh: bool = False) -> dict:
+    row = db.get(InviteLink, user.id)
+    if row is None or fresh:
+        token = new_token()
+        if row:
+            row.token = token  # the old link stops working
+        else:
+            db.add(InviteLink(user_id=user.id, token=token))
+        try:
+            db.commit()
+        except IntegrityError:  # two screens asked at once: use the one that won
+            db.rollback()
+        row = db.get(InviteLink, user.id)
+    return {"link": f"{mailer.APP_URL}/invite/{row.token}"}
+
+
+@app.get("/api/me/invite-link")
+def my_invite_link(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return _my_invite_link(db, user)
+
+
+@app.post("/api/me/invite-link/new")
+def new_invite_link(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return _my_invite_link(db, user, fresh=True)
+
+
 # ---------- joining by link / QR ----------
 
 @app.get("/api/join/{token}")
@@ -568,6 +599,9 @@ def admin_remove(user_id: int, user: User = Depends(require_admin), db: Session 
         return {"ok": True}
     if target.email in ADMIN_EMAILS or target.id == user.id:
         raise HTTPException(400, "The main admin can't be removed")
+    own_link = db.get(InviteLink, target.id)
+    if own_link:
+        db.delete(own_link)
     for m in list(target.memberships):  # pass on any groups they own
         if m.role == OWNER:
             others = [o for o in m.group.memberships if o.user_id != target.id]

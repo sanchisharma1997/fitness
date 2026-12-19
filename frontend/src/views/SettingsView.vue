@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
 import { api, session, setUser, logout } from '../api'
+import InviteFriends from '../components/InviteFriends.vue'
 import { soundOn, toggleSound } from '../fun'
 
 const router = useRouter()
@@ -134,6 +135,8 @@ function bye() {
       </v-expand-transition>
     </v-card>
 
+    <InviteFriends />
+
     <!-- fun stuff -->
     <v-card class="chunky" elevation="0">
       <v-list class="bg-transparent">
@@ -145,6 +148,7 @@ function bye() {
           <template #append><v-switch :model-value="night" color="secondary" inset hide-details readonly /></template>
         </v-list-item>
         <v-list-item v-if="session.user?.role === 'admin'" to="/admin" prepend-icon="mdi-crown-outline" title="Admin: everyone using the app" append-icon="mdi-chevron-right" />
+        <v-list-item to="/privacy" prepend-icon="mdi-shield-lock-outline" title="Privacy" append-icon="mdi-chevron-right" />
         <v-list-item prepend-icon="mdi-logout" title="Sign out" @click="bye" />
       </v-list>
     </v-card>
