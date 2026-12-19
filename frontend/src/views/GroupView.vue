@@ -5,6 +5,7 @@ import QRCode from 'qrcode'
 import { api, session, addDays, mondayOf, parseYmd, ymd } from '../api'
 import { mine, loadMine, entryFor, sip, isSaving } from '../myWater'
 import WaterGlass from '../components/WaterGlass.vue'
+import { APP_NAME } from '../brand'
 import GroupExtras from '../components/GroupExtras.vue'
 
 const props = defineProps({ id: String })
@@ -100,12 +101,12 @@ async function showQr() {
   qr.value = await QRCode.toDataURL(group.value.share_link, { width: 280, margin: 1, color: { dark: '#0b2533', light: '#ffffff' } })
   qrOpen.value = true
 }
-const shareText = computed(() => `Join my water challenge "${group.value?.name}" on Splash Squad!`)
+const shareText = computed(() => `Join "${group.value?.name}" on ${APP_NAME}!`)
 async function share() {
   const link = group.value.share_link
   if (navigator.share) {
     try {
-      await navigator.share({ title: 'Splash Squad', text: shareText.value, url: link })
+      await navigator.share({ title: APP_NAME, text: shareText.value, url: link })
       return
     } catch (e) {
       if (e.name === 'AbortError') return

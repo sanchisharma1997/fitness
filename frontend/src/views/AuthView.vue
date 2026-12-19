@@ -2,7 +2,9 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, saveSession } from '../api'
+import { APP_NAME } from '../brand'
 import WaterGlass from '../components/WaterGlass.vue'
+import WiggleDrop from '../components/WiggleDrop.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -15,6 +17,12 @@ const joinToken = (String(route.query.next || '').match(/^\/join\/([\w-]+)/) || 
 const demo = ref(3)
 const timer = setInterval(() => (demo.value = demo.value >= 10 ? 1 : demo.value + 1), 1300)
 onBeforeUnmount(() => clearInterval(timer))
+const HABITS = [
+  { e: '💧', title: 'Sip', text: 'Tap a glass each time you drink and watch it fill. Herbal teas count too.' },
+  { e: '🥗', title: 'Munch', text: 'Type, say or snap what you ate. Protein, fibre and the rest get counted for you.' },
+  { e: '👟', title: 'Move', text: 'Log your steps and workouts. A walk counts, and so does dancing in the kitchen.' },
+  { e: '👑', title: 'Win together', text: 'Keep streaks alive, take on a challenge like 75 Hard, and race for the weekly crown.' },
+]
 
 async function finish(path, body) {
   error.value = ''
@@ -71,15 +79,20 @@ onMounted(async () => {
   <section class="band hero">
     <v-container class="grid">
       <div>
-        <p class="font-weight-bold mb-2">Family water challenge</p>
-        <h1 class="fun-title">Sip, splash, win the week.</h1>
+        <div class="d-flex align-center ga-3 mb-3">
+          <WiggleDrop :size="72" color="#fff" />
+          <span class="brand">{{ APP_NAME }}</span>
+        </div>
+        <h1 class="fun-title">Sip, munch, move, win the week.</h1>
         <p class="text-h6 font-weight-regular mb-6" style="max-width: 34em">
-          Tap a glass every time you drink, watch it fill, and race your squad to the weekly crown.
-          Herbal teas count too.
+          Little healthy habits are more fun with your favourite people. Log your day, keep your
+          streak going, and race your squad to the weekly crown.
         </p>
         <div class="d-flex flex-wrap ga-2">
-          <v-chip color="white" variant="flat" prepend-icon="mdi-cup-water">10 glasses a day</v-chip>
-          <v-chip color="accent" variant="flat" prepend-icon="mdi-star">Gold star daily</v-chip>
+          <v-chip color="white" variant="flat" prepend-icon="mdi-cup-water">Water</v-chip>
+          <v-chip color="white" variant="flat" prepend-icon="mdi-food-apple">Food</v-chip>
+          <v-chip color="white" variant="flat" prepend-icon="mdi-shoe-sneaker">Steps &amp; workouts</v-chip>
+          <v-chip color="accent" variant="flat" prepend-icon="mdi-fire">Streaks</v-chip>
           <v-chip color="secondary" variant="flat" prepend-icon="mdi-crown">Weekly crown</v-chip>
         </div>
       </div>
@@ -91,7 +104,7 @@ onMounted(async () => {
           You've got a group invite! Sign in to jump in.
         </v-alert>
         <p class="text-center text-medium-emphasis mb-5">
-          Sign in with your Google account (Gmail). Splash Squad is invite-only: you need an email invite or a group link.
+          Sign in with your Google account (Gmail). {{ APP_NAME }} is invite-only: you need an email invite or a group link.
         </p>
 
         <div class="d-flex justify-center" style="min-height: 44px">
@@ -118,6 +131,17 @@ onMounted(async () => {
       </v-card>
     </v-container>
   </section>
+
+  <v-container class="habits">
+    <v-card v-for="(h, i) in HABITS" :key="h.title" class="chunky pa-5 habit" elevation="0" :style="{ '--d': i * 0.25 + 's' }">
+      <span class="emo" aria-hidden="true">{{ h.e }}</span>
+      <div>
+        <h2 class="fun-title">{{ h.title }}</h2>
+        <p class="mb-0">{{ h.text }}</p>
+      </div>
+    </v-card>
+    <p class="private"><v-icon icon="mdi-lock" size="18" /> Your food diary, weight and body details stay private. Your groups never see them.</p>
+  </v-container>
 </template>
 
 <style scoped>
@@ -130,7 +154,16 @@ onMounted(async () => {
 .grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 40px; align-items: center; max-width: 1180px; }
 .auth { position: relative; margin-top: 70px; overflow: visible; }
 .glass-wrap { position: absolute; top: -70px; left: 50%; transform: translateX(-50%); }
+.brand { font: 700 26px Fredoka, sans-serif; }
+.habits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; max-width: 1180px; margin-top: -32px; position: relative; z-index: 1; padding-bottom: 40px; }
+.habit { display: flex; flex-direction: column; gap: 10px; }
+.emo { font-size: 44px; line-height: 1; display: inline-block; width: fit-content; animation: wig 1.6s ease-in-out infinite; animation-delay: var(--d); transform-origin: 50% 90%; }
+.private { grid-column: 1 / -1; text-align: center; margin: 8px 0 0; }
+@keyframes wig { 0%, 60%, 100% { transform: rotate(0); } 15%, 45% { transform: rotate(-10deg); } 30% { transform: rotate(10deg); } }
 @media (max-width: 800px) {
-  .grid { grid-template-columns: minmax(0, 1fr); }
+  .hero { padding-top: 28px; }
+  .grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .habits { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .habit { flex-direction: row; align-items: center; gap: 16px; }
 }
 </style>

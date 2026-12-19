@@ -1,6 +1,8 @@
-# Splash Squad: family water challenge
+# Wiggle Squad: healthy habits, together
 
-A phone-first web app: tap a glass every time you drink, race your groups to the weekly crown, and get email reminders with water-fact flashcards.
+A phone-first web app for family and friends: tap a glass every time you drink, log your food, steps and workouts, keep streaks going together, and race your groups to the weekly crown. Email reminders come with water-fact flashcards.
+
+The name is set in `frontend/src/brand.js`, `backend/app/brand.py` and `frontend/index.html`. Coach Splash is the mascot and group-chat coach.
 
 - **Frontend:** Vue 3 + Vuetify (`frontend/`)
 - **Backend:** Python FastAPI (`backend/`)

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { APP_NAME } from '../brand'
 import { api, session } from '../api'
 
 const users = ref(null)
@@ -48,7 +49,7 @@ function toast(text, color = 'primary') {
   <section class="band">
     <v-container class="narrow">
       <h1 class="fun-title">Pool control</h1>
-      <p class="text-h6 font-weight-regular mb-0">Everyone who has joined Splash Squad, across all groups.</p>
+      <p class="text-h6 font-weight-regular mb-0">Everyone who has joined {{ APP_NAME }}, across all groups.</p>
     </v-container>
   </section>
 

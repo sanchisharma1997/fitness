@@ -1,7 +1,7 @@
 // Little bits of joy: a water "bloop", a happy chime and a phone buzz.
 import { ref } from 'vue'
 
-const KEY = 'splash-squad-sound'
+const KEY = 'splash-squad-sound' // the app's first name; changing it would forget people's choice
 export const soundOn = ref(localStorage.getItem(KEY) !== 'off')
 export function toggleSound() {
   soundOn.value = !soundOn.value
@@ -55,5 +55,5 @@ export function chime() {
   navigator.vibrate?.([30, 40, 60])
 }
 
-const CHEERS = ['Goal smashed', 'Hydration hero', 'Glass act', 'Making waves', 'Totally tidal', 'Splash-tastic']
+const CHEERS = ['Goal smashed', 'Hydration hero', 'Glass act', 'Making waves', 'Totally tidal', 'Splash-tastic', 'Happy wiggle']
 export const cheer = (name) => `${CHEERS[Math.floor(Math.random() * CHEERS.length)]}, ${name}!`

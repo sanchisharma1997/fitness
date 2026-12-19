@@ -45,9 +45,9 @@ async function join() {
         <h2 class="fun-title">{{ info.group.name }}</h2>
         <p class="text-medium-emphasis">
           {{ info.group.owner ? info.group.owner + "'s group" : 'A group' }} ·
-          {{ info.group.members }} {{ info.group.members === 1 ? 'person' : 'people' }} splashing
+          {{ info.group.members }} {{ info.group.members === 1 ? 'person' : 'people' }} wiggling
         </p>
-        <p>Your glasses will show up here and in any other groups you're in.</p>
+        <p>Your glasses will show up here and in any other groups you're in. Your health details stay private.</p>
         <v-btn color="secondary" size="x-large" :loading="busy" prepend-icon="mdi-swim" @click="join">Jump in</v-btn>
       </template>
       <v-btn v-else-if="error" to="/" variant="tonal" class="mt-2">Back to today</v-btn>

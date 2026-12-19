@@ -4,6 +4,8 @@ import { useRoute } from 'vue-router'
 import { api, session } from './api'
 import { soundOn, toggleSound } from './fun'
 import { mine } from './myWater'
+import { APP_NAME } from './brand'
+import WiggleDrop from './components/WiggleDrop.vue'
 
 const route = useRoute()
 const tab = computed(() => (route.path.startsWith('/groups') || route.path.startsWith('/messages') ? '/groups' : route.path.startsWith('/goals') ? '/goals' : route.path.startsWith('/health') || route.path.startsWith('/plan') ? '/health' : route.path.startsWith('/me') || route.path.startsWith('/admin') ? '/me' : '/'))
@@ -26,11 +28,9 @@ watch(() => route.path, checkUnread)
   <v-app>
     <v-app-bar v-if="showNav" color="primary" flat density="comfortable">
       <template #prepend>
-        <v-btn to="/" variant="text" class="logo" aria-label="Splash Squad home">
-          <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true" class="mr-2">
-            <path d="M32 4C32 4 12 28 12 41a20 20 0 0 0 40 0C52 28 32 4 32 4z" fill="#fff" />
-          </svg>
-          Splash Squad
+        <v-btn to="/" variant="text" class="logo" :aria-label="`${APP_NAME} home`">
+          <WiggleDrop :size="32" color="#fff" :wiggle="false" class="mr-2" />
+          {{ APP_NAME }}
         </v-btn>
       </template>
       <v-spacer />
