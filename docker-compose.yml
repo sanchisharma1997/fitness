@@ -1,0 +1,71 @@
+# Local run:  docker compose up --build
+#   App:        http://localhost:8080   (on your phone: http://<this Mac's Wi-Fi IP>:8080)
+#   Test inbox: http://localhost:8025   (every email the app sends lands here)
+#
+# Personal settings go in a .env file next to this one (it's git-ignored), e.g.
+#   ADMIN_EMAILS=you@gmail.com
+#   GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com
+#   APP_URL=http://192.168.1.68:8080     # so links/QR codes open on your phone
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: water
+      MYSQL_USER: water
+      MYSQL_PASSWORD: water
+      MYSQL_ROOT_PASSWORD: rootpass
+    ports: ["3307:3306"]
+    volumes: [mysql-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uwater", "-pwater"]
+      interval: 5s
+      retries: 20
+
+  # Pretend mailbox: catches all emails so nobody real gets spammed while testing
+  mail:
+    image: axllent/mailpit:v1.21
+    ports: ["8025:8025"]
+
+  app:
+    build: .
+    ports: ["8080:8080"]
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: water
+      DB_PASS: water
+      DB_NAME: water
+      SECRET_KEY: local-dev-secret-change-me-0123456789abcdef
+      # Local only: shows a "test sign-in" box so you can try things without Google.
+      DEV_LOGIN: "1"
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-admin@example.com}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-haiku-5-5}  # optional: turns on the Claude food counter
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      SMTP_HOST: mail
+      SMTP_PORT: "1025"
+      SMTP_TLS: "0"
+      TASK_KEY: local-task-key
+    depends_on:
+      db:
+        condition: service_healthy
+      mail:
+        condition: service_started
+
+  # The reminder timer: every minute, asks the app "who needs a nudge right now?"
+  # (On Google Cloud, Cloud Scheduler does this same job.)
+  reminders:
+    image: curlimages/curl:8.11.1
+    depends_on: [app]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          curl -s -X POST -H 'X-Task-Key: local-task-key' http://app:8080/api/tasks/reminders || true
+          echo
+          sleep 60
+        done
+
+volumes:
+  mysql-data:

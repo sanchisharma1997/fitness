@@ -1,0 +1,68 @@
+import { reactive } from 'vue'
+
+const KEY = 'splash-squad-session'
+
+function load() {
+  try {
+    return JSON.parse(localStorage.getItem(KEY)) || {}
+  } catch {
+    return {}
+  }
+}
+
+export const session = reactive({ token: null, user: null, ...load() })
+
+export function saveSession(token, user) {
+  session.token = token
+  session.user = user
+  localStorage.setItem(KEY, JSON.stringify({ token, user }))
+}
+
+export function setUser(user) {
+  saveSession(session.token, user)
+}
+
+export function logout() {
+  session.token = null
+  session.user = null
+  localStorage.removeItem(KEY)
+  window.google?.accounts?.id?.disableAutoSelect?.()
+}
+
+export async function api(path, { method = 'GET', body } = {}) {
+  const res = await fetch('/api' + path, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(session.token ? { Authorization: 'Bearer ' + session.token } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  if (res.status === 401 && session.token) {
+    logout()
+    location.href = '/login'
+  }
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.detail || 'Something went wrong — try again')
+  return data
+}
+
+// Local calendar helpers (never use toISOString for "today")
+export function ymd(d) {
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+export function parseYmd(s) {
+  const [y, m, d] = s.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+export function addDays(s, n) {
+  const d = parseYmd(s)
+  d.setDate(d.getDate() + n)
+  return ymd(d)
+}
+export function mondayOf(s) {
+  const d = parseYmd(s)
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return ymd(d)
+}
