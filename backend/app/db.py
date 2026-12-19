@@ -36,6 +36,9 @@ if DATABASE_URL.startswith("sqlite"):
     _kwargs["connect_args"] = {"check_same_thread": False}
 else:
     _kwargs["pool_recycle"] = 280
+    # Keep the pool small when sharing a small Cloud SQL instance with other apps.
+    _kwargs["pool_size"] = int(os.getenv("DB_POOL_SIZE", "5"))
+    _kwargs["max_overflow"] = int(os.getenv("DB_MAX_OVERFLOW", "10"))
 
 engine = create_engine(DATABASE_URL, **_kwargs)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
