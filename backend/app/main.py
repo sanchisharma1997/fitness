@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import mailer
+from .brand import APP_NAME
 from .auth import ADMIN_EMAILS, DEV_LOGIN, GOOGLE_CLIENT_ID, current_user, make_token, require_admin, verify_google_credential
 from .db import Base, engine, get_db
 from .facts import FACTS, fact_for
@@ -33,7 +34,7 @@ from .models import (APP_ADMIN, APP_USER, CAPTAIN, MEMBER, OWNER, Activity, Chat
 from .reminders import send_due_reminders, user_today
 
 logging.basicConfig(level=logging.INFO)
-app = FastAPI(title="Splash Squad API")
+app = FastAPI(title=f"{APP_NAME} API")
 
 origins = [o for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
@@ -256,7 +257,7 @@ def sign_in(db: Session, email: str, name: str, picture: Optional[str], sub: Opt
     if not user:
         if not (boss or invites or link_ok):
             raise HTTPException(
-                403, "Splash Squad is invite-only. Ask a friend for their group link or an email invite."
+                403, f"{APP_NAME} is invite-only. Ask a friend for their group link or an email invite."
             )
         user = User(email=email, name=(name or email.split("@")[0])[:80], picture=picture,
                     google_sub=sub, role=APP_ADMIN if boss else APP_USER, color=random.choice(COLORS),

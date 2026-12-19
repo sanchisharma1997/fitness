@@ -12,6 +12,8 @@ import smtplib
 from email.message import EmailMessage
 from typing import Optional
 
+from .brand import APP_NAME
+
 log = logging.getLogger("mailer")
 
 SMTP_HOST = os.getenv("SMTP_HOST", "")
@@ -19,7 +21,7 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "")
 SMTP_PASS = os.getenv("SMTP_PASS", "")
 SMTP_TLS = os.getenv("SMTP_TLS", "1") == "1"
-SMTP_FROM = os.getenv("SMTP_FROM", "Splash Squad <hello@splashsquad.local>")
+SMTP_FROM = os.getenv("SMTP_FROM", f"{APP_NAME} <hello@wigglesquad.local>")
 APP_URL = os.getenv("APP_URL", "http://localhost:8080").rstrip("/")
 
 
@@ -50,7 +52,7 @@ def _shell(inner: str) -> str:
     return f"""<!DOCTYPE html><html><body style="margin:0;background:#e6f6ff;font-family:Arial,Helvetica,sans-serif;color:#0b2533">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" style="max-width:480px;background:#ffffff;border-radius:20px;overflow:hidden" cellpadding="0" cellspacing="0">
-<tr><td style="background:#1aa7ec;color:#fff;padding:18px 24px;font-size:20px;font-weight:bold">💧 Splash Squad</td></tr>
+<tr><td style="background:#1aa7ec;color:#fff;padding:18px 24px;font-size:20px;font-weight:bold">💧 {APP_NAME}</td></tr>
 <tr><td style="padding:24px">{inner}</td></tr>
 </table>
 <p style="font-size:12px;color:#4d6b7c;margin-top:16px">1 glass = 250 ml · herbal teas count</p>
@@ -64,13 +66,13 @@ def _button(href: str, label: str) -> str:
 
 def send_invite(to: str, inviter: str, group: str, link: str) -> bool:
     e = html.escape
-    subject = f"{inviter} invited you to {group} on Splash Squad"
-    text = (f"{inviter} invited you to join the water challenge \"{group}\".\n\n"
+    subject = f"{inviter} invited you to {group} on {APP_NAME}"
+    text = (f"{inviter} invited you to join \"{group}\" on {APP_NAME}: drink up, eat well, get moving, and cheer each other on.\n\n"
             f"Open this link and sign in with Google using {to}:\n{link}\n")
     body = _shell(
         f'<h1 style="margin:0 0 12px;font-size:24px">You\'re invited! 🎉</h1>'
         f'<p style="font-size:16px;line-height:1.5"><b>{e(inviter)}</b> wants you in '
-        f'<b>{e(group)}</b>, a water challenge where you race to fill your glasses each day.</p>'
+        f'<b>{e(group)}</b>. Fill your glasses, log your plate, get your steps in, and race to the weekly crown together.</p>'
         f'<p style="font-size:16px;line-height:1.5">Tap below and sign in with Google using <b>{e(to)}</b>.</p>'
         f'<p style="text-align:center;margin:24px 0">{_button(link, "Jump in")}</p>'
     )

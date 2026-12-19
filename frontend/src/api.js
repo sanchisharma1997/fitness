@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 
-const KEY = 'splash-squad-session'
+const KEY = 'splash-squad-session' // the app's first name; changing it would sign everyone out
 
 function load() {
   try {
