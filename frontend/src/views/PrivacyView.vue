@@ -24,6 +24,7 @@ import { session } from '../api'
         <li>Your name, email address, picture, time zone and settings.</li>
         <li>What you log: water, food, activity and goals, and, if you choose to add them, sleep, vitamins, body measurements, alcohol and other body and health details.</li>
         <li>Your training: workouts with any sets, weights, distances or notes you add, your level, rest days, and the dates of any time off for an injury or illness (never the reason).</li>
+        <li>Matches and events your group sets, whether you're in, maybe or out, and your own big day if you add one.</li>
         <li>Messages and photos you send to a group or a friend.</li>
         <li>Who your friends are in the app, and who added you to a group.</li>
         <li>How far you've read in each chat, your reactions, and which chats you muted.</li>
@@ -32,10 +33,10 @@ import { session } from '../api'
 
       <h2 class="fun-title">Who can see it</h2>
       <ul>
-        <li><b>Your groups</b> see your name, picture, glasses of water, how many of your daily goals you met (like 4 of 5, never which ones), your streak, any badges you choose to show, the progress of any group challenge you join, and what you post in the chat.</li>
+        <li><b>Your groups</b> see your name, picture, glasses of water, how many of your daily goals you met (like 4 of 5, never which ones), your streak, any badges you choose to show, the progress of any group challenge you join, whether you're in, maybe or out for a match, and what you post in the chat.</li>
         <li><b>Your friends</b> see your name and picture, and can message you. You become friends when someone uses your invite link or accepts your email invite to a group. Friends and people you share a group with can add you to a group they run. The app tells you who added you, and you can leave at any time.</li>
         <li><b>People in a chat with you</b> see when you have it open, when you're typing, and whether their messages reached you and were read.</li>
-        <li><b>Only you</b> see your workouts, records, training load, level, rest days and time off, unless you share a workout to a group yourself. The same goes for your food diary, sleep, vitamins, alcohol, weight, measurements and other body details in the app.</li>
+        <li><b>Only you</b> see your big day, workouts, records, training load, level, rest days and time off, unless you share a workout to a group yourself. The same goes for your food diary, sleep, vitamins, alcohol, weight, measurements and other body details in the app.</li>
         <li><b>The app's admin</b> sees a list of the people using the app, with their email and when they were last active. They can remove accounts.</li>
         <li>The people who run the app's server look after the database, so they could technically reach what is stored in it.</li>
       </ul>
@@ -44,7 +45,7 @@ import { session } from '../api'
       <h2 class="fun-title">Services that help run the app</h2>
       <ul>
         <li><b>Google</b> handles sign-in, hosts the app and its database in the European Union, sends our emails and supplies our fonts.</li>
-        <li><b>Anthropic (Claude)</b> helps when you use a smart feature. To count a meal, write a plan, review your day or check a goal, it gets the text or photo you give it and the details it needs, such as your age, height, weight, food notes, training level, favourite workouts, whether your training is paused, or that day's log. Workout notes, weights lifted and records are not sent. In group chats, it checks each photo before others see it, and reads recent messages when the coach replies. Your email address is not sent.</li>
+        <li><b>Anthropic (Claude)</b> helps when you use a smart feature. To count a meal, write a plan, review your day or check a goal, it gets the text or photo you give it and the details it needs, such as your age, height, weight, food notes, training level, favourite workouts, whether your training is paused, the kind of match or event you're training for with its focus and how far away it is, or that day's log. Workout notes, weights lifted and records are not sent. In group chats, it checks each photo before others see it, and reads recent messages when the coach replies. Your email address is not sent.</li>
         <li><b>Your browser's maker</b> (Google, Apple, Microsoft or Mozilla) delivers notifications if you turn them on. The text is scrambled so that only your device can read it.</li>
       </ul>
 

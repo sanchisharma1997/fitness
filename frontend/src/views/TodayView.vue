@@ -6,6 +6,7 @@ import { hourNow, todayYmd } from '../clock'
 import WaterGlass from '../components/WaterGlass.vue'
 import HabitTiles from '../components/HabitTiles.vue'
 import StreakCard from '../components/StreakCard.vue'
+import NextUp from '../components/NextUp.vue'
 import AddedNews from '../components/AddedNews.vue'
 import FlashCard from '../components/FlashCard.vue'
 
@@ -107,6 +108,8 @@ const label = computed(() =>
         <v-btn height="56" width="56" variant="tonal" icon="mdi-undo" :disabled="!e.glasses" aria-label="Oops, take one away" @click="sip(day, -1)" />
       </div>
     </v-card>
+
+    <NextUp v-if="ready" />
 
     <v-card v-if="needsHealth" class="chunky pa-5" elevation="0" to="/health/setup">
       <div class="d-flex align-center ga-3">

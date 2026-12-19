@@ -146,6 +146,8 @@ const progress = computed(() => {
 })
 const pct = (v, g) => (g ? Math.min(100, Math.round((v / g) * 100)) : 0)
 const MEAL_ICONS = { breakfast: 'mdi-coffee', lunch: 'mdi-food', snack: 'mdi-food-apple', dinner: 'mdi-food-turkey' }
+const inDays = (n) => (n > 1 ? `in ${n} days` : n ? 'tomorrow' : 'today')
+const matchDay = computed(() => info.value?.event?.days_left === 0 && !info.value.paused)
 const LEVEL = ['Gentle', 'Balanced', 'Stronger']
 </script>
 
@@ -196,6 +198,7 @@ const LEVEL = ['Gentle', 'Balanced', 'Stronger']
           <v-chip v-for="g in GOALS" :key="g" :color="goalPicks.includes(g) ? 'secondary' : undefined" :variant="goalPicks.includes(g) ? 'flat' : 'outlined'" :prepend-icon="goalPicks.includes(g) ? 'mdi-check' : undefined" :aria-pressed="goalPicks.includes(g)" @click="togglePick(g)">{{ g }}</v-chip>
         </div>
         <v-text-field v-model="goalNote" label="Anything else? (optional)" placeholder="e.g. lose 4 kg slowly, I have knee pain" maxlength="180" hide-details class="mb-4" />
+        <p v-if="info.event" class="text-body-2 mb-3">{{ info.event.emoji }} The coach will plan towards <b>{{ info.event.title }}</b>, {{ inDays(info.event.days_left) }}.</p>
         <v-btn block color="secondary" size="x-large" prepend-icon="mdi-auto-fix" :loading="asking" @click="suggest">
           Get my 3 plans
           <template #loader><v-progress-circular indeterminate size="22" width="3" class="mr-3" />{{ waitMsg }}</template>
@@ -286,13 +289,15 @@ const LEVEL = ['Gentle', 'Balanced', 'Stronger']
       <v-card class="chunky pa-5 move" elevation="0">
         <div class="text-overline">Today's move</div>
         <div class="d-flex align-center ga-3">
-          <v-icon :icon="!info.paused && !info.rest && info.today_move.minutes > 15 ? 'mdi-run-fast' : 'mdi-sofa'" size="44" color="secondary" />
+          <v-icon :icon="matchDay ? 'mdi-trophy' : !info.paused && !info.rest && info.today_move.minutes > 15 ? 'mdi-run-fast' : 'mdi-sofa'" size="44" color="secondary" />
           <div>
-            <div v-if="info.paused || info.rest" class="fun-title text-h5">{{ info.paused ? 'Training is paused' : 'Your planned rest day' }}</div>
+            <div v-if="matchDay" class="fun-title text-h5">{{ info.event.title }}</div>
+            <div v-else-if="info.paused || info.rest" class="fun-title text-h5">{{ info.paused ? 'Training is paused' : 'Your planned rest day' }}</div>
             <div v-else class="fun-title text-h5">{{ info.today_move.activity }}<span v-if="info.today_move.minutes" class="text-secondary"> · {{ info.today_move.minutes }} min</span></div>
-            <div class="text-body-2">{{ info.paused ? 'Rest is the job until you feel ready.' : info.rest ? 'Enjoy it. The plan carries on tomorrow.' : info.today_move.how }}</div>
+            <div class="text-body-2">{{ matchDay ? info.event.tip : info.paused ? 'Rest is the job until you feel ready.' : info.rest ? 'Enjoy it. The plan carries on tomorrow.' : info.today_move.how }}</div>
           </div>
         </div>
+        <p v-if="info.event && !matchDay && !info.paused && info.event.days_left <= 7" class="text-body-2 mt-3 mb-0">{{ info.event.emoji }} <b>{{ info.event.title }}</b> is {{ inDays(info.event.days_left) }}. {{ info.event.tip }}</p>
         <v-btn class="mt-3" variant="tonal" to="/train" prepend-icon="mdi-pencil">Log a workout</v-btn>
       </v-card>
 

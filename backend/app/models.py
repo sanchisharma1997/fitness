@@ -645,3 +645,47 @@ class TrainingPause(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     started_on: Mapped[date] = mapped_column(Date)
     ended_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)  # first day back
+
+
+# ---------------------------------------------------------------------------
+# Match day (see matches.py): a squad's next match or event and who's playing, and a PRIVATE big day for anyone.
+# ---------------------------------------------------------------------------
+
+
+class GroupMatch(Base):
+    """A match or event the owner or a captain set. The day is a calendar date: each person counts down in their own zone."""
+
+    __tablename__ = "group_matches"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(60))
+    kind: Mapped[str] = mapped_column(String(12))  # a key from matches.KINDS
+    focus: Mapped[str] = mapped_column(String(12))  # a key from matches.FOCUS
+    day: Mapped[date] = mapped_column(Date)
+    note: Mapped[str] = mapped_column(String(300), default="")  # when and where to meet
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class MatchAnswer(Base):
+    """In, maybe or out. The group sees it; nobody is asked for a reason."""
+
+    __tablename__ = "match_answers"
+    __table_args__ = (UniqueConstraint("match_id", "user_id", name="uq_match_answer"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    match_id: Mapped[int] = mapped_column(ForeignKey("group_matches.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    answer: Mapped[str] = mapped_column(String(8))
+
+
+class BigDay(Base):
+    """PRIVATE: the one day someone is getting ready for. Groups never see it."""
+
+    __tablename__ = "big_days"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    title: Mapped[str] = mapped_column(String(60))
+    kind: Mapped[str] = mapped_column(String(12))
+    focus: Mapped[str] = mapped_column(String(12))
+    day: Mapped[date] = mapped_column(Date)

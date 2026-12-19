@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { addDays, api, parseYmd } from '../api'
 import { loadTraining, time, training } from '../training'
+import BigDay from '../components/BigDay.vue'
 import DayWorkouts from '../components/DayWorkouts.vue'
 
 const route = useRoute()
@@ -115,6 +116,8 @@ const weekName = (i) => ['4 weeks ago', '3 weeks ago', '2 weeks ago', 'Week befo
         <h2 class="fun-title mt-5 mb-3">{{ title }}</h2>
         <DayWorkouts :key="version" :day="day" :today="today" @changed="loadWeek" />
       </v-card>
+
+      <BigDay :key="`big-${version}`" />
 
       <v-card v-if="data.load" class="chunky pa-5" elevation="0">
         <h2 class="fun-title">Training load</h2>

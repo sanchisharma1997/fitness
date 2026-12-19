@@ -90,6 +90,7 @@ onMounted(async () => {
         </div>
         <div class="d-flex flex-wrap ga-2">
           <v-chip color="white" variant="flat" prepend-icon="mdi-dumbbell">Workouts</v-chip>
+          <v-chip color="white" variant="flat" prepend-icon="mdi-calendar-star">Match day</v-chip>
           <v-chip color="white" variant="flat" prepend-icon="mdi-food-apple">Food &amp; water</v-chip>
           <v-chip color="white" variant="flat" prepend-icon="mdi-sleep">Sleep &amp; rest</v-chip>
           <v-chip color="accent" variant="flat" prepend-icon="mdi-fire">Streaks</v-chip>

@@ -1,6 +1,6 @@
 """Runs inside the app container (see smoke-test.sh): database shape, then the main features."""
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import requests
 from sqlalchemy import inspect
@@ -58,6 +58,15 @@ assert call("POST", f"/api/dm/{private}", json={"text": "you there?", "reply_to"
 assert call("GET", "/api/dm/unread", headers=theirs).json()["unread"] == 2, "unread messages were not counted"
 assert len(call("GET", "/api/push").json()["key"]) == 87, "notifications have no key"
 assert "showNotification" in call("GET", "/sw.js").text, "the notification script is missing"
+soon = (datetime.now(timezone.utc).date() + timedelta(days=9)).isoformat()
+final = {"title": "Final", "kind": "cricket", "focus": "speed", "day": soon}
+match = call("POST", f"/api/groups/{group}/matches", json={**final, "note": "Meet at 7"}).json()["matches"][0]
+assert match["days_left"] == 9, match
+call("PUT", f"/api/groups/{group}/matches/{match['id']}/answer", json={"answer": "in"}, headers=theirs)
+call("PUT", "/api/me/big-day", json={**final, "title": "My race", "kind": "run"}, headers=theirs)
+people = call("GET", f"/api/groups/{group}/matches").json()["matches"][0]["people"]
+assert {p["id"]: p["answer"] for p in people} == {login["user"]["id"]: None, friend["user"]["id"]: "in"}, people
+assert call("GET", "/api/me/matches").json()["big_day"] is None, "someone else's big day showed up"
 call("DELETE", f"/api/groups/{group}/members/{friend['user']['id']}")  # the crown checks below expect one person
 today = datetime.now(timezone.utc).date().isoformat()
 saved = call("PUT", f"/api/me/intake/{today}", json={"glasses": 3}).json()

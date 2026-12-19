@@ -17,7 +17,7 @@ from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
-from . import badges, inbox, mailer, people, push, scores, workouts
+from . import badges, inbox, mailer, matches, people, push, scores, workouts
 from .brand import APP_NAME
 from .auth import ADMIN_EMAILS, DEV_LOGIN, GOOGLE_CLIENT_ID, current_user, make_token, require_admin, verify_google_credential
 from .db import Base, engine, get_db
@@ -31,7 +31,8 @@ from .health import router as health_router
 from .models import (APP_ADMIN, APP_USER, CAPTAIN, MEMBER, OWNER, Activity, ChatMessage, ChatPhoto, DayReview, FoodEntry, Group, InviteLink,
                      AiUsage, ChatPresence, ChatReport, DirectChat, DirectMessage, Goal, GoalDay, HealthProfile, PhotoFlag,
                      AlcoholLog, BodyMeasurement, DayScore, EarnedBadge, Friendship, GroupArrival, HabitSettings, Intake, Invite, Membership, Plan, SleepLog, Supplement,
-                     SupplementLog, User, ChatSeat, PushDevice, Reaction, RestDay, TrainingPause, TrainingSettings, Workout)
+                     SupplementLog, User, ChatSeat, PushDevice, Reaction, RestDay, TrainingPause, TrainingSettings, Workout,
+                     BigDay, MatchAnswer)
 from .reminders import send_due_reminders, user_today
 
 logging.basicConfig(level=logging.INFO)
@@ -67,6 +68,7 @@ app.include_router(chat_router)  # group chat (members only)
 app.include_router(goals_router)  # private: personal goals
 app.include_router(tracking_router)  # private: daily goals, sleep, vitamins, measurements
 app.include_router(workouts.router)  # private: workouts, level, rest days, records
+app.include_router(matches.router)  # a group's matches and who's playing; private: my own big day
 app.include_router(scores.router)  # private: daily score, streak and shields
 app.include_router(badges.router)  # private, except badges someone chooses to show
 app.include_router(people.router)  # friends, and adding them to groups
@@ -112,6 +114,8 @@ FRIENDLY = {
     "count": "That number should be between 1 and 100,000",
     "favourites": "You can star up to 20 workouts",
     "note": "Keep the note under 300 letters",
+    "title": "Give it a name of up to 60 letters",
+    "answer": "Say in, maybe or out",
     "workout_days": "Pick 0 to 7 days a week",
     "text": "Tell me what you ate (up to 500 letters)",
     "calories": "Calories should be between 0 and 5,000",
@@ -540,6 +544,7 @@ def remove_member(group_id: int, user_id: int, user: User = Depends(current_user
         raise HTTPException(400, "Use 'Leave group' to remove yourself")
     if target.role == OWNER or (target.role == CAPTAIN and mine.role != OWNER):
         raise HTTPException(403, "You can't remove them")
+    matches.forget(db, group_id, target.user_id)
     db.delete(target)
     db.commit()
     return {"ok": True}
@@ -558,6 +563,7 @@ def leave_group(group_id: int, user: User = Depends(current_user), db: Session =
         heir = next((m for m in others if m.role == CAPTAIN), others[0])
         heir.role = OWNER  # hand the group over to a captain (or the longest-standing member)
     people.note_left(db, group_id, user.id)
+    matches.forget(db, group_id, user.id)
     db.delete(mine)
     db.commit()
     return {"ok": True}
@@ -687,7 +693,7 @@ def admin_remove(user_id: int, user: User = Depends(require_admin), db: Session 
         db.delete(s)
     for table in (Intake, HealthProfile, Activity, FoodEntry, Plan, DayReview, AiUsage, PhotoFlag, ChatReport, ChatPresence,
                   HabitSettings, SleepLog, AlcoholLog, BodyMeasurement, DayScore, EarnedBadge, GroupArrival,
-                  ChatSeat, Reaction, PushDevice, Workout, TrainingSettings, RestDay, TrainingPause):  # their private data goes too
+                  ChatSeat, Reaction, PushDevice, Workout, TrainingSettings, RestDay, TrainingPause, MatchAnswer, BigDay):  # their private data goes too
         for row in db.scalars(select(table).where(table.user_id == target.id)):
             db.delete(row)
     db.delete(target)

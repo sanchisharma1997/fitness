@@ -7,6 +7,7 @@ import { mine, loadMine, entryFor, sip, isSaving } from '../myWater'
 import WaterGlass from '../components/WaterGlass.vue'
 import { APP_NAME } from '../brand'
 import { todayYmd } from '../clock'
+import MatchDay from '../components/MatchDay.vue'
 import GroupExtras from '../components/GroupExtras.vue'
 import PeoplePicker from '../components/PeoplePicker.vue'
 
@@ -278,6 +279,7 @@ function toast(text, color = 'primary') {
   </section>
 
   <v-container v-if="group" class="lift wide main">
+    <MatchDay :group-id="group.id" />
     <GroupExtras :group-id="group.id" :role="group.my_role" />
     <!-- day picker -->
     <div class="days">
