@@ -1,14 +1,25 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { session } from './api'
+import { api, session } from './api'
 import { soundOn, toggleSound } from './fun'
 import { mine } from './myWater'
 
 const route = useRoute()
-const tab = computed(() => (route.path.startsWith('/groups') ? '/groups' : route.path.startsWith('/goals') ? '/goals' : route.path.startsWith('/health') || route.path.startsWith('/plan') ? '/health' : route.path.startsWith('/me') || route.path.startsWith('/admin') ? '/me' : '/'))
+const tab = computed(() => (route.path.startsWith('/groups') || route.path.startsWith('/messages') ? '/groups' : route.path.startsWith('/goals') ? '/goals' : route.path.startsWith('/health') || route.path.startsWith('/plan') ? '/health' : route.path.startsWith('/me') || route.path.startsWith('/admin') ? '/me' : '/'))
 const showNav = computed(() => session.token && !route.path.startsWith('/login'))
-const inChat = computed(() => route.path.endsWith('/chat')) // chat uses the bottom of the screen for typing
+const inChat = computed(() => route.path.endsWith('/chat') || /^\/messages\/\d+/.test(route.path)) // chats use the bottom of the screen for typing
+
+// red dot on the Groups tab when someone sent a private message
+const unread = ref(0)
+async function checkUnread() {
+  if (!session.token || document.visibilityState !== 'visible') return
+  try { unread.value = (await api('/dm/unread')).unread } catch { /* ignore */ }
+}
+let unreadPoll
+onMounted(() => { checkUnread(); unreadPoll = setInterval(checkUnread, 30000) })
+onBeforeUnmount(() => clearInterval(unreadPoll))
+watch(() => route.path, checkUnread)
 </script>
 
 <template>
@@ -41,7 +52,7 @@ const inChat = computed(() => route.path.endsWith('/chat')) // chat uses the bot
       <v-btn value="/" to="/"><v-icon icon="mdi-cup-water" /><span>Today</span></v-btn>
       <v-btn value="/health" to="/health"><v-icon icon="mdi-heart-pulse" /><span>Health</span></v-btn>
       <v-btn value="/goals" to="/goals"><v-icon icon="mdi-flag-checkered" /><span>Goals</span></v-btn>
-      <v-btn value="/groups" to="/groups"><v-icon icon="mdi-account-group" /><span>Groups</span></v-btn>
+      <v-btn value="/groups" to="/groups"><v-badge :model-value="unread > 0" dot color="error"><v-icon icon="mdi-account-group" /></v-badge><span>Groups</span></v-btn>
       <v-btn value="/me" to="/me"><v-icon icon="mdi-account-circle" /><span>Me</span></v-btn>
     </v-bottom-navigation>
 

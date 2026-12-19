@@ -16,7 +16,7 @@ from . import programs as P
 from .auth import current_user
 from .coach import FOOD_WORDS
 from .db import get_db
-from .models import Activity, Goal, GoalDay, HealthProfile, Intake, User
+from .models import Activity, ChallengeEvent, ChatMessage, Goal, GoalDay, HealthProfile, Intake, Membership, User
 from . import ai
 from .nutrition import claude_ready
 from .reminders import user_today
@@ -131,6 +131,63 @@ def _days(db: Session, g: Goal, start: date, end: date) -> Dict[date, GoalDay]:
         GoalDay.goal_id == g.id, GoalDay.day >= start, GoalDay.day <= end))}
 
 
+def progress(db: Session, user: User, g: Goal) -> dict:
+    """Numbers a challenge board shows: no task names, no notes."""
+    today = user_today(user)
+    tasks = _tasks(g, _status(g, today))
+    start = max(g.run_start, today - timedelta(days=89))
+    rows = _days(db, g, start, today)
+    data = _auto_data(db, user, start, today)
+    total = len(tasks)
+    scores = {}
+    d = start
+    while d <= today:
+        r = rows.get(d)
+        scores[d] = _score(tasks, json.loads(r.checks_json) if r else {}, d, data)
+        d += timedelta(days=1)
+    full = sum(1 for v in scores.values() if total and v == total)
+    streak, d = 0, today if scores.get(today) == total else today - timedelta(days=1)
+    while total and d >= start and scores.get(d) == total:
+        streak += 1
+        d -= timedelta(days=1)
+    return {"day_number": (today - g.run_start).days + 1, "today_done": scores.get(today, 0),
+            "today_total": total, "full_days": full, "streak": streak}
+
+
+def _post_event(db: Session, group_id: int, text: str) -> None:
+    db.add(ChatMessage(group_id=group_id, user_id=None, kind="cheer", text=text[:1000]))
+    db.commit()
+
+
+def _linked_group(db: Session, user: User, g: Goal) -> Optional[int]:
+    gid = _settings(g).get("group_id")
+    if gid and db.scalar(select(Membership).where(Membership.group_id == gid, Membership.user_id == user.id)):
+        return gid
+    return None
+
+
+def _maybe_cheer(db: Session, user: User, g: Goal, day: date) -> None:
+    """Tell the challenge group when someone completes a whole day (once per day)."""
+    gid = _linked_group(db, user, g)
+    if not gid or day != user_today(user):
+        return
+    p = progress(db, user, g)
+    if not p["today_total"] or p["today_done"] < p["today_total"]:
+        return
+    if db.scalar(select(ChallengeEvent).where(ChallengeEvent.goal_id == g.id, ChallengeEvent.day == day)):
+        return
+    db.add(ChallengeEvent(goal_id=g.id, day=day))
+    first = (user.name.split() or ["Someone"])[0]
+    length = P.PROGRAMS[g.program].get("length")
+    if length:
+        text = f"🔥 {first} finished Day {p['day_number']} of {length} in {g.title}!"
+    else:
+        text = f"⭐ {first} ticked off everything for {g.title} today!"
+    if p["streak"] in (3, 7, 14, 21, 30, 50, 75, 100):
+        text += f" That's a {p['streak']}-day streak 🎉"
+    _post_event(db, gid, text)
+
+
 def _summary(db: Session, user: User, g: Goal) -> dict:
     today = user_today(user)
     status = _status(g, today)
@@ -143,6 +200,7 @@ def _summary(db: Session, user: User, g: Goal) -> dict:
         "id": g.id, "program": g.program, "title": g.title, "emoji": prog["emoji"], "status": g.status,
         "day_number": (today - g.run_start).days + 1, "length": prog.get("length"),
         "today_done": _score(tasks, checks, today, data), "today_total": len(tasks), "info": status,
+        "group_id": _settings(g).get("group_id"),
     }
 
 
@@ -313,6 +371,12 @@ def save_day(goal_id: int, day: date, body: DayIn, user: User = Depends(current_
     row.note = (body.note or "").strip() or None
     row.weight_kg = body.weight_kg
     db.commit()
+    _maybe_cheer(db, user, g, day)
+    gid = _linked_group(db, user, g)
+    if gid:
+        from .models import Group
+        from .streaks import check_group
+        check_group(db, db.get(Group, gid))
     return {"ok": True}
 
 
@@ -322,6 +386,10 @@ def restart(goal_id: int, user: User = Depends(current_user), db: Session = Depe
     g.run_start = user_today(user)
     g.status = "active"
     db.commit()
+    gid = _linked_group(db, user, g)
+    if gid and g.program == "75hard":
+        first = (user.name.split() or ["Someone"])[0]
+        _post_event(db, gid, f"💪 {first} is starting 75 Hard again from Day 1. Cheer them on!")
     return _summary(db, user, g)
 
 

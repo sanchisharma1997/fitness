@@ -170,6 +170,10 @@ const AUTO_HINT = { water: 'Ticked from your water glasses', water15: 'Ticked: 1
 
   <v-container v-if="g" class="lift narrow d-grid">
     <v-alert v-if="error" type="error" variant="tonal" rounded="lg" closable @click:close="error = ''">{{ error }}</v-alert>
+    <v-alert v-if="g.group_id" type="info" variant="tonal" rounded="lg" icon="mdi-trophy" density="compact">
+      Part of a group challenge. Your group sees your day, ticks and streak, never your notes.
+      <v-btn :to="'/groups/' + g.group_id" size="small" variant="text" class="ml-1">See the board</v-btn>
+    </v-alert>
 
     <!-- pregnancy -->
     <v-card v-if="g.program === 'pregnancy' && info.week !== undefined" class="chunky pa-4 preg" elevation="0">

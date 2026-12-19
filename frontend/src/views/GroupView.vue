@@ -5,6 +5,7 @@ import QRCode from 'qrcode'
 import { api, session, addDays, mondayOf, parseYmd, ymd } from '../api'
 import { mine, loadMine, entryFor, sip, isSaving } from '../myWater'
 import WaterGlass from '../components/WaterGlass.vue'
+import GroupExtras from '../components/GroupExtras.vue'
 
 const props = defineProps({ id: String })
 const router = useRouter()
@@ -200,6 +201,10 @@ async function runConfirm() {
     toast(e.message, 'error')
   }
 }
+async function messageMember(m) {
+  const { id } = await api('/dm', { method: 'POST', body: { user_id: m.user_id } })
+  router.push('/messages/' + id)
+}
 function toast(text, color = 'primary') {
   Object.assign(snack, { show: true, text, color })
 }
@@ -233,6 +238,7 @@ function toast(text, color = 'primary') {
   </section>
 
   <v-container v-if="group" class="lift wide main">
+    <GroupExtras :group-id="group.id" :role="group.my_role" />
     <!-- day picker -->
     <div class="days">
       <button v-for="(d, i) in days" :key="d" class="dayb" :class="{ on: d === day, today: d === today }" :disabled="d > today" @click="day = d">
@@ -351,6 +357,7 @@ function toast(text, color = 'primary') {
                 <v-list-item :active="m.role === 'member'" prepend-icon="mdi-account" title="Make member" @click="setRole(m, 'member')" />
               </v-list>
             </v-menu>
+            <v-btn v-if="!m.is_me" icon="mdi-message-text-outline" variant="text" size="small" color="primary" :aria-label="`Message ${m.name}`" @click="messageMember(m)" />
             <v-btn v-if="canRemove(m)" icon="mdi-account-remove" variant="text" size="small" color="error" :aria-label="`Remove ${m.name}`" @click="removeMember(m)" />
           </template>
         </v-list-item>
