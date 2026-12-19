@@ -17,6 +17,8 @@ import HealthSetupView from './views/HealthSetupView.vue'
 import PlanView from './views/PlanView.vue'
 import GoalsView from './views/GoalsView.vue'
 import GoalView from './views/GoalView.vue'
+import MessagesView from './views/MessagesView.vue'
+import DmView from './views/DmView.vue'
 import ChatView from './views/ChatView.vue'
 import './style.css'
 
@@ -53,6 +55,8 @@ const router = createRouter({
     { path: '/health/setup', component: HealthSetupView },
     { path: '/plan', component: PlanView },
     { path: '/goals', component: GoalsView },
+    { path: '/messages', component: MessagesView },
+    { path: '/messages/:id', component: DmView, props: true },
     { path: '/goals/:id', component: GoalView, props: true },
     { path: '/me', component: SettingsView },
     { path: '/admin', component: AdminView, meta: { admin: true } },

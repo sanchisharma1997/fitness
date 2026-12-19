@@ -23,9 +23,11 @@ from .facts import FACTS, fact_for
 from .chat import router as chat_router, send_group_nudges
 from .coach import router as coach_router
 from .goals import router as goals_router
+from .social import router as social_router
+from .streaks import check_user_groups
 from .health import router as health_router
 from .models import (APP_ADMIN, APP_USER, CAPTAIN, MEMBER, OWNER, Activity, ChatMessage, ChatPhoto, DayReview, FoodEntry, Group,
-                     AiUsage, ChatReport, Goal, GoalDay, HealthProfile, PhotoFlag,
+                     AiUsage, ChatPresence, ChatReport, DirectChat, DirectMessage, Goal, GoalDay, HealthProfile, PhotoFlag,
                      Intake, Invite, Membership, Plan, User)
 from .reminders import send_due_reminders, user_today
 
@@ -38,6 +40,7 @@ app.include_router(health_router)  # private: body details, food, steps
 app.include_router(coach_router)  # private: Claude's plans and day reviews
 app.include_router(chat_router)  # group chat (members only)
 app.include_router(goals_router)  # private: personal goals
+app.include_router(social_router)  # coach switch, challenges, private chats
 
 COLORS = ["#1aa7ec", "#ff6b4a", "#7b61ff", "#ffb703", "#06b6a4", "#e84393", "#3d5afe", "#f77f00"]
 MAX_GLASSES = 40
@@ -315,7 +318,10 @@ def set_my_intake(day: date, body: IntakeIn, user: User = Depends(current_user),
         raise HTTPException(400, "Can't log water in the future")
     if day < user_today(user) - timedelta(days=60):
         raise HTTPException(400, "That's too far back to change")
-    return intake_out(save_intake(db, user, day, body.glasses, body.teas))
+    out = intake_out(save_intake(db, user, day, body.glasses, body.teas))
+    if day == user_today(user):
+        check_user_groups(db, user)  # this sip may complete a group streak
+    return out
 
 
 @app.post("/api/me/test-reminder")
@@ -555,7 +561,13 @@ def admin_remove(user_id: int, user: User = Depends(require_admin), db: Session 
         for gd in db.scalars(select(GoalDay).where(GoalDay.goal_id == goal.id)):
             db.delete(gd)
         db.delete(goal)
-    for table in (Intake, HealthProfile, Activity, FoodEntry, Plan, DayReview, AiUsage, PhotoFlag, ChatReport):  # their private data goes too
+    for m in db.scalars(select(DirectMessage).where(DirectMessage.user_id == target.id)):
+        db.delete(m)
+    for c in db.scalars(select(DirectChat).where((DirectChat.user_a == target.id) | (DirectChat.user_b == target.id))):
+        for m in db.scalars(select(DirectMessage).where(DirectMessage.chat_id == c.id)):
+            db.delete(m)
+        db.delete(c)
+    for table in (Intake, HealthProfile, Activity, FoodEntry, Plan, DayReview, AiUsage, PhotoFlag, ChatReport, ChatPresence):  # their private data goes too
         for row in db.scalars(select(table).where(table.user_id == target.id)):
             db.delete(row)
     db.delete(target)

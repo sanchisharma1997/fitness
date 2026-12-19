@@ -29,6 +29,8 @@ from .models import (CAPTAIN, OWNER, ChatKeep, ChatMessage, ChatPhoto, ChatRepor
                      Membership, PhotoFlag, User)
 from .nutrition import PHOTO_TYPES, claude_ready
 from .reminders import user_now, user_today
+from .social import coach_on, touch
+from .streaks import check_group
 
 log = logging.getLogger("chat")
 router = APIRouter(prefix="/api")
@@ -89,8 +91,8 @@ def _out(m: ChatMessage, hidden: bool = False, moderator: bool = False) -> dict:
         "id": m.id, "kind": m.kind, "text": m.text, "reply_to": m.reply_to,
         "at": m.created_at.replace(tzinfo=timezone.utc).isoformat(),
         "user_id": m.user_id,
-        "name": m.user.name if m.user else "Coach Splash",
-        "color": m.user.color if m.user else "#ffb703",
+        "name": m.user.name if m.user else ("Squad update" if m.kind == "cheer" else "Coach Splash"),
+        "color": m.user.color if m.user else ("#2a9d8f" if m.kind == "cheer" else "#ffb703"),
         "picture": m.user.picture if m.user else None,
         "has_photo": m.kind == "photo",
         "reported": hidden,
@@ -168,9 +170,16 @@ def answer_coach(message_id: int) -> None:
         alias_of = {u.id: f"[P{i + 1}]" for i, u in enumerate(people)}
         lines = []
         for m in recent:
+            if m.kind == "cheer":
+                continue  # challenge updates carry real names; Claude doesn't need them
             who = alias_of.get(m.user_id, "Coach Splash") if m.user_id else "Coach Splash"
             body = m.text or ("(shared a meal photo)" if m.kind == "photo" else "")
-            lines.append(f"{who}: {body}" if not m.user_id else f"{who}: " + ai.wrap(body))
+            if not m.user_id:  # the coach's own earlier words had real names swapped in: swap them back out
+                for alias, first in aliases.items():
+                    body = re.sub(rf"\b{re.escape(first)}\b", alias, body)
+                lines.append(f"{who}: {body}")
+            else:
+                lines.append(f"{who}: " + ai.wrap(body))
         system = STYLE + (" Someone mentioned @coach. Reply to the LAST message in the chat below. Give helpful, "
                           "safe, general tips about water, food and exercise; for medical questions suggest a doctor.")
         out = ai.ask(system + " on_topic is false if the last message asks about something outside health, "
@@ -194,14 +203,24 @@ def make_nudge(db: Session, group: Group) -> Optional[ChatMessage]:
     owner = next((m.user for m in group.memberships if m.role == OWNER), people[0])
     today = user_today(owner)
     since = datetime.utcnow() - timedelta(hours=24)
+    from .models import GroupChallenge
+    challenge = db.get(GroupChallenge, group.id)
     lines = []
     for i, u in enumerate(people):
         row = db.scalar(select(Intake).where(Intake.user_id == u.id, Intake.day == today))
         photos = db.scalar(select(func.count()).select_from(ChatMessage).where(
             ChatMessage.group_id == group.id, ChatMessage.user_id == u.id, ChatMessage.kind == "photo",
             ChatMessage.created_at >= since)) or 0
-        lines.append(f"[P{i + 1}]: {row.glasses if row else 0} of {u.daily_target} glasses today, "
-                     f"{photos} meal photo(s) shared")
+        line = (f"[P{i + 1}]: {row.glasses if row else 0} of {u.daily_target} glasses today, "
+                f"{photos} meal photo(s) shared")
+        if challenge:
+            from .goals import progress
+            from .social import _linked_goal
+            g = _linked_goal(db, u.id, group.id)
+            if g:
+                p = progress(db, u, g)
+                line += f", {challenge.title}: day {p['day_number']}, {p['today_done']}/{p['today_total']} ticked today, {p['streak']}-day streak"
+        lines.append(line)
     system = STYLE + (" Write the group's daily nudge: celebrate who hit their water goal, cheer on whoever is "
                       "behind by name with a fun push to drink up, and invite people to share a meal photo. "
                       "Up to 4 sentences.")
@@ -218,7 +237,7 @@ def send_group_nudges(db: Session) -> int:
         return 0
     sent = 0
     for group in db.scalars(select(Group)):
-        if len(group.memberships) < 2:
+        if len(group.memberships) < 2 or not coach_on(db, group.id):
             continue
         owner = next((m.user for m in group.memberships if m.role == OWNER), group.memberships[0].user)
         if user_now(owner).hour != NUDGE_HOUR:
@@ -236,9 +255,10 @@ def send_group_nudges(db: Session) -> int:
 # ---------- routes ----------
 
 @router.get("/groups/{group_id}/chat")
-def read_chat(group_id: int, after: int = 0, before: int = 0,
+def read_chat(group_id: int, after: int = 0, before: int = 0, typing: bool = False,
               user: User = Depends(current_user), db: Session = Depends(get_db)):
     me = _member(db, group_id, user)
+    here = touch(db, f"g:{group_id}", user, typing)
     q = select(ChatMessage).where(ChatMessage.group_id == group_id)
     if after:
         rows = db.scalars(q.where(ChatMessage.id > after).order_by(ChatMessage.id).limit(100)).all()
@@ -250,8 +270,9 @@ def read_chat(group_id: int, after: int = 0, before: int = 0,
     hidden = _hidden_ids(db, [m.id for m in rows])
     return {
         "messages": [_out(m, m.id in hidden, mod) for m in rows],
+        "here": here,
         "can_moderate": mod,
-        "coach_on": claude_ready(),
+        "coach_on": claude_ready() and coach_on(db, group_id),
     }
 
 
@@ -264,7 +285,7 @@ def send_text(group_id: int, body: TextIn, tasks: BackgroundTasks,
     db.commit()
     if "@coach" in msg.text.lower() and ai.looks_like_injection(msg.text):
         _post_coach(db, group_id, ai.INJECTION_REPLY, reply_to=msg.id)
-    elif "@coach" in msg.text.lower() and claude_ready():
+    elif "@coach" in msg.text.lower() and claude_ready() and coach_on(db, group_id):
         since = datetime.utcnow() - timedelta(days=1)
         used = db.scalar(select(func.count()).select_from(ChatMessage).where(
             ChatMessage.group_id == group_id, ChatMessage.kind == "coach", ChatMessage.created_at >= since)) or 0
@@ -307,8 +328,11 @@ def send_photo(group_id: int, body: PhotoIn, tasks: BackgroundTasks,
     db.flush()
     db.add(ChatPhoto(message_id=msg.id, media_type=body.media_type, data=raw))
     db.commit()
-    tasks.add_task(roast_photo, msg.id)
-    return _out(msg)
+    if coach_on(db, group_id):
+        tasks.add_task(roast_photo, msg.id)
+    out = _out(msg)
+    check_group(db, db.get(Group, group_id))  # a photo may complete today's group streak
+    return out
 
 
 @router.get("/chat/photo/{message_id}")
@@ -353,6 +377,8 @@ def nudge_now(group_id: int, user: User = Depends(current_user), db: Session = D
         raise HTTPException(403, "Only the owner or a captain can nudge the group")
     if not claude_ready():
         raise HTTPException(503, "Nudges need Claude switched on.")
+    if not coach_on(db, group_id):
+        raise HTTPException(400, "Coach Splash is switched off in this group.")
     since = datetime.utcnow() - timedelta(days=1)
     used = db.scalar(select(func.count()).select_from(ChatMessage).where(
         ChatMessage.group_id == group_id, ChatMessage.kind == "nudge", ChatMessage.created_at >= since)) or 0

@@ -329,3 +329,85 @@ class PhotoFlag(Base):
     group_id: Mapped[Optional[int]] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), nullable=True)
     category: Mapped[str] = mapped_column(String(30))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+# ---------------------------------------------------------------------------
+# Group options, goal challenges, and private one-to-one chats
+# ---------------------------------------------------------------------------
+
+
+class GroupSettings(Base):
+    __tablename__ = "group_settings"
+
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True)
+    coach_on: Mapped[bool] = mapped_column(Boolean, default=True)  # Coach Splash comments, @coach and nudges
+
+
+class GroupChallenge(Base):
+    """A group that runs a shared goal (e.g. 75 Hard). Each member's own goal links to it."""
+
+    __tablename__ = "group_challenges"
+
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True)
+    program: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(String(80))
+    tasks_json: Mapped[str] = mapped_column(Text, default="[]")  # for custom challenges
+    started_on: Mapped[date] = mapped_column(Date)
+
+
+class ChallengeEvent(Base):
+    """'Sanchi finished Day 5!' is posted once per goal per day."""
+
+    __tablename__ = "challenge_events"
+    __table_args__ = (UniqueConstraint("goal_id", "day", name="uq_challenge_event"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    goal_id: Mapped[int] = mapped_column(ForeignKey("goals.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+
+
+class DirectChat(Base):
+    """A private chat between two people who share a group. user_a < user_b. No coach here."""
+
+    __tablename__ = "direct_chats"
+    __table_args__ = (UniqueConstraint("user_a", "user_b", name="uq_direct_pair"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_a: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_b: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    read_a: Mapped[int] = mapped_column(Integer, default=0)  # last message id each person has seen
+    read_b: Mapped[int] = mapped_column(Integer, default=0)
+    blocked_by: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class DirectMessage(Base):
+    __tablename__ = "direct_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chat_id: Mapped[int] = mapped_column(ForeignKey("direct_chats.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    text: Mapped[str] = mapped_column(String(1000))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class GroupStreakDay(Base):
+    """A day the whole group earned its streak: 50%+ of the group goal AND everyone shared a meal photo."""
+
+    __tablename__ = "group_streak_days"
+    __table_args__ = (UniqueConstraint("group_id", "day", name="uq_group_streak_day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+
+
+class ChatPresence(Base):
+    """Who has a chat open right now (and whether they're typing). room = 'g:<group id>' or 'd:<chat id>'."""
+
+    __tablename__ = "chat_presence"
+
+    room: Mapped[str] = mapped_column(String(20), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    typing: Mapped[bool] = mapped_column(Boolean, default=False)
