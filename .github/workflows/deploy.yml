@@ -1,0 +1,74 @@
+# Every push to main is built, tested on Postgres and put live on Google Cloud Run.
+# If any step fails, the version that is already live stays live.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # lets Google Cloud recognise this workflow, so no key is stored here
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  PROJECT: finhub-510316
+  REGION: europe-west1
+  SERVICE: fitness
+  IMAGE: europe-west1-docker.pkg.dev/finhub-510316/fitness/app
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Sign in to Google Cloud
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/410166582326/locations/global/workloadIdentityPools/github/providers/fitness
+          service_account: fitness-deployer@finhub-510316.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Test on Postgres, upgrading from the live version
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker pull --quiet "$IMAGE:live"
+          bash scripts/smoke-test.sh "$IMAGE:$GITHUB_SHA" "$IMAGE:live"
+
+      - name: Start the new version without visitors
+        run: |
+          docker push --quiet "$IMAGE:$GITHUB_SHA"
+          gcloud run deploy "$SERVICE" --image "$IMAGE:$GITHUB_SHA" --no-traffic --tag candidate \
+            --project "$PROJECT" --region "$REGION" --quiet
+          url=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format=json \
+            | jq -er '.status.traffic[] | select(.tag == "candidate") | .url')
+          curl -fsS --retry 5 --retry-all-errors "$url/api/health"
+          curl -fsS --retry 5 --retry-all-errors -o /dev/null "$url/"
+
+      - name: Put it live
+        run: |
+          gcloud run services update-traffic "$SERVICE" --to-latest \
+            --project "$PROJECT" --region "$REGION" --quiet
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:live"
+          docker push --quiet "$IMAGE:live"
