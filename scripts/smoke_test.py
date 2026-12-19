@@ -1,0 +1,48 @@
+"""Runs inside the app container (see smoke-test.sh): database shape, then the main features."""
+import sys
+from datetime import datetime, timezone
+
+import requests
+from sqlalchemy import inspect
+
+import app.main  # noqa: F401  (loads every model)
+from app.db import Base, engine
+
+# 1. Do the tables match the code? create_all() never changes a table that already exists.
+problems = []
+inspector = inspect(engine)
+for table in Base.metadata.tables.values():
+    existing = {c["name"]: c for c in inspector.get_columns(table.name)}
+    for column in table.columns:
+        if column.name not in existing:
+            problems.append(f"{table.name}.{column.name} is in the code but not in the existing table")
+    for column_name, column in existing.items():
+        if column_name not in table.columns and not column["nullable"] and column["default"] is None:
+            problems.append(f"{table.name}.{column_name} is required by the existing table but not in the code")
+if problems:
+    sys.exit("Existing tables need an upgrade step at startup (see CLAUDE.md):\n  " + "\n  ".join(problems))
+
+# 2. Do the main features work?
+BASE = "http://127.0.0.1:8080"
+http = requests.Session()
+
+
+def call(method, path, **kwargs):
+    r = http.request(method, BASE + path, timeout=20, **kwargs)
+    if not r.ok:
+        sys.exit(f"{method} {path} gave {r.status_code}: {r.text[:500]}")
+    return r
+
+
+assert "<div id=" in call("GET", "/").text, "the web page is missing"
+login = call("POST", "/api/auth/dev", json={"email": "admin@example.com", "name": "Admin", "timezone": "UTC"}).json()
+http.headers["Authorization"] = f"Bearer {login['token']}"
+call("GET", "/api/me")
+group = call("POST", "/api/groups", json={"name": "Smoke test"}).json()["id"]
+call("GET", f"/api/groups/{group}")
+today = datetime.now(timezone.utc).date().isoformat()
+saved = call("PUT", f"/api/me/intake/{today}", json={"glasses": 3}).json()
+assert saved["glasses"] == 3, saved
+assert any(d["glasses"] == 3 for d in call("GET", "/api/me/week").json()["intake"]), "the glass was not saved"
+call("POST", "/api/tasks/reminders", headers={"X-Task-Key": "smoke"})
+print("All checks passed")
