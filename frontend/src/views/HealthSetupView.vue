@@ -1,11 +1,15 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api } from '../api'
+import { api, session, setUser } from '../api'
 
 const route = useRoute()
 const router = useRouter()
 const first = route.query.first === '1'
+// new people carry on to the group they were joining (only ever a page of this app)
+const next = /^\/(?![/\\])/.test(String(route.query.next || '')) ? String(route.query.next) : ''
+const joining = next.startsWith('/join/')
+const name = ref(session.user?.name || '')
 
 const FOOD = [
   { v: 'veg', t: 'Vegetarian', i: 'mdi-leaf' },
@@ -83,13 +87,18 @@ const num = (v) => (v === '' || v === null || v === undefined ? null : Number(v)
 
 async function save() {
   error.value = ''
+  if (first && !name.value.trim()) {
+    error.value = 'Please add a name your friends will know'
+    return
+  }
   busy.value = true
   try {
+    if (first && name.value.trim() !== session.user?.name) setUser(await api('/me', { method: 'PATCH', body: { name: name.value.trim() } }))
     await api('/me/health', {
       method: 'PUT',
       body: { ...f, height_cm: num(f.height_cm), weight_kg: num(f.weight_kg), age: num(f.age) },
     })
-    router.replace(first ? '/plan?new=1' : '/health')
+    router.replace(next || (first ? '/plan?new=1' : '/health'))
   } catch (e) {
     error.value = e.message
   } finally {
@@ -107,6 +116,12 @@ async function save() {
   </section>
 
   <v-container v-if="loaded" class="lift narrow d-grid">
+    <v-card v-if="first" class="chunky pa-5" elevation="0">
+      <h2 class="fun-title mb-3">What should we call you?</h2>
+      <v-text-field v-model="name" label="Name your groups see" maxlength="80" autocomplete="given-name" hide-details />
+      <p class="text-body-2 text-medium-emphasis mt-3 mb-0">The rest is just for you. It helps us work out your daily goals{{ joining ? ', and then we\'ll take you to your group' : '' }}.</p>
+    </v-card>
+
     <v-card class="chunky pa-5" elevation="0">
       <h2 class="fun-title mb-3">My body</h2>
 
@@ -177,9 +192,9 @@ async function save() {
 
     <v-alert v-if="error" type="error" variant="tonal" rounded="lg">{{ error }}</v-alert>
     <div class="d-flex ga-2">
-      <v-btn v-if="first" variant="text" to="/">Skip for now</v-btn>
+      <v-btn v-if="first" variant="text" :to="next || '/'">Skip for now</v-btn>
       <v-spacer />
-      <v-btn color="secondary" size="x-large" :loading="busy" :prepend-icon="first ? 'mdi-auto-fix' : 'mdi-check'" @click="save">{{ first ? 'Save & get a plan' : 'Save' }}</v-btn>
+      <v-btn color="secondary" size="x-large" :loading="busy" :prepend-icon="first && !next ? 'mdi-auto-fix' : 'mdi-check'" @click="save">{{ !first ? 'Save' : next ? 'Save & continue' : 'Save & get a plan' }}</v-btn>
     </div>
   </v-container>
 </template>

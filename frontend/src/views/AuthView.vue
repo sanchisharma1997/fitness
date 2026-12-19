@@ -30,12 +30,11 @@ async function finish(path, body) {
   try {
     const { token, user } = await api(path, { method: 'POST', body: { ...body, join_token: joinToken, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } })
     saveSession(token, user)
-    if (!route.query.next || linkKind === 'invite') {
-      // First time here? Start with the private health profile.
-      const me = await api('/me').catch(() => null)
-      if (me && !me.has_health_profile) return router.replace('/health/setup?first=1')
-    }
-    router.replace(route.query.next || '/')
+    const next = linkKind === 'invite' ? '/' : String(route.query.next || '/')
+    // First time here? Start with a little about them, then carry on to where they were going.
+    const me = await api('/me').catch(() => null)
+    if (me && !me.has_health_profile) return router.replace({ path: '/health/setup', query: { first: '1', ...(next !== '/' ? { next } : {}) } })
+    router.replace(next)
   } catch (e) {
     error.value = e.message
   } finally {

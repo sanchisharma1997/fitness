@@ -14,7 +14,7 @@ const review = ref(null)
 const error = ref('')
 
 const GOALS = ['Lose a little weight', 'Build strength', 'More energy', 'Eat healthier', 'Stay fit and active', 'Better sleep']
-const goalPick = ref(null)
+const goalPicks = ref([])
 const goalNote = ref('')
 const asking = ref(false)
 const reviewing = ref(false)
@@ -40,6 +40,10 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => clearInterval(waitTimer))
 
+function togglePick(g) {
+  goalPicks.value = goalPicks.value.includes(g) ? goalPicks.value.filter((x) => x !== g) : [...goalPicks.value, g]
+}
+
 async function suggest() {
   error.value = ''
   asking.value = true
@@ -47,7 +51,7 @@ async function suggest() {
   waitMsg.value = WAIT[0]
   waitTimer = setInterval(() => (waitMsg.value = WAIT[Math.min(++i, WAIT.length - 1)]), 4500)
   try {
-    const goal = [goalPick.value, goalNote.value.trim()].filter(Boolean).join('. ')
+    const goal = [GOALS.filter((g) => goalPicks.value.includes(g)).join(', '), goalNote.value.trim()].filter(Boolean).join('. ')
     const r = await api('/me/plan/suggest', { method: 'POST', body: { goal: goal || null } })
     info.value.options = r.options
     changing.value = false
@@ -152,11 +156,12 @@ const LEVEL = ['Gentle', 'Balanced', 'Stronger']
     <!-- ===== choose a goal and get 3 plans ===== -->
     <template v-else-if="showOptions">
       <v-card v-if="!info.options.length || changing" class="chunky pa-5" elevation="0">
-        <h2 class="fun-title mb-3">What would you like?</h2>
+        <h2 class="fun-title mb-1">What would you like?</h2>
+        <p class="text-body-2 text-medium-emphasis mb-3">Pick as many as you like.</p>
         <div class="d-flex flex-wrap ga-2 mb-3">
-          <v-chip v-for="g in GOALS" :key="g" :color="goalPick === g ? 'secondary' : undefined" :variant="goalPick === g ? 'flat' : 'outlined'" @click="goalPick = goalPick === g ? null : g">{{ g }}</v-chip>
+          <v-chip v-for="g in GOALS" :key="g" :color="goalPicks.includes(g) ? 'secondary' : undefined" :variant="goalPicks.includes(g) ? 'flat' : 'outlined'" :prepend-icon="goalPicks.includes(g) ? 'mdi-check' : undefined" :aria-pressed="goalPicks.includes(g)" @click="togglePick(g)">{{ g }}</v-chip>
         </div>
-        <v-text-field v-model="goalNote" label="Anything else? (optional)" placeholder="e.g. lose 4 kg slowly, I have knee pain" maxlength="200" hide-details class="mb-4" />
+        <v-text-field v-model="goalNote" label="Anything else? (optional)" placeholder="e.g. lose 4 kg slowly, I have knee pain" maxlength="180" hide-details class="mb-4" />
         <v-btn block color="secondary" size="x-large" prepend-icon="mdi-auto-fix" :loading="asking" @click="suggest">
           Get my 3 plans
           <template #loader><v-progress-circular indeterminate size="22" width="3" class="mr-3" />{{ waitMsg }}</template>
