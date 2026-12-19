@@ -22,14 +22,14 @@ import { session } from '../api'
       <h2 class="fun-title">What we keep</h2>
       <ul>
         <li>Your name, email address, picture, time zone and settings.</li>
-        <li>What you log: water, food, activity, goals, and the body and health details you choose to add.</li>
+        <li>What you log: water, food, activity and goals, and, if you choose to add them, sleep, vitamins, body measurements, alcohol and other body and health details.</li>
         <li>Messages and photos you send to a group or a friend.</li>
       </ul>
 
       <h2 class="fun-title">Who can see it</h2>
       <ul>
         <li><b>Your groups</b> see your name, picture, glasses of water, the progress of any group challenge you join, and what you post in the chat.</li>
-        <li><b>Only you</b> see your food diary, weight, body details and other health logs in the app.</li>
+        <li><b>Only you</b> see your food diary, sleep, vitamins, alcohol, weight, measurements and other body details in the app.</li>
         <li><b>The app's admin</b> sees a list of the people using the app, with their email and when they were last active. They can remove accounts.</li>
         <li>The people who run the app's server look after the database, so they could technically reach what is stored in it.</li>
       </ul>
