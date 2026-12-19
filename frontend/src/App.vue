@@ -1,0 +1,57 @@
+<script setup>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import { session } from './api'
+import { soundOn, toggleSound } from './fun'
+import { mine } from './myWater'
+
+const route = useRoute()
+const tab = computed(() => (route.path.startsWith('/groups') ? '/groups' : route.path.startsWith('/goals') ? '/goals' : route.path.startsWith('/health') || route.path.startsWith('/plan') ? '/health' : route.path.startsWith('/me') || route.path.startsWith('/admin') ? '/me' : '/'))
+const showNav = computed(() => session.token && !route.path.startsWith('/login'))
+const inChat = computed(() => route.path.endsWith('/chat')) // chat uses the bottom of the screen for typing
+</script>
+
+<template>
+  <v-app>
+    <v-app-bar v-if="showNav" color="primary" flat density="comfortable">
+      <template #prepend>
+        <v-btn to="/" variant="text" class="logo" aria-label="Splash Squad home">
+          <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true" class="mr-2">
+            <path d="M32 4C32 4 12 28 12 41a20 20 0 0 0 40 0C52 28 32 4 32 4z" fill="#fff" />
+          </svg>
+          Splash Squad
+        </v-btn>
+      </template>
+      <v-spacer />
+      <v-btn :icon="soundOn ? 'mdi-volume-high' : 'mdi-volume-off'" variant="text" :aria-label="soundOn ? 'Mute sounds' : 'Turn sounds on'" @click="toggleSound" />
+      <v-btn to="/me" icon aria-label="Me and settings">
+        <v-avatar size="34" :color="session.user?.color || 'secondary'">
+          <v-img v-if="session.user?.picture" :src="session.user.picture" referrerpolicy="no-referrer" />
+          <span v-else class="font-weight-bold text-white">{{ session.user?.name?.[0]?.toUpperCase() }}</span>
+        </v-avatar>
+      </v-btn>
+    </v-app-bar>
+
+    <v-main>
+      <RouterView />
+      <div v-if="!inChat" style="height: 24px"></div>
+    </v-main>
+
+    <v-bottom-navigation v-if="showNav && !inChat" :model-value="tab" color="secondary" grow height="64" class="bnav">
+      <v-btn value="/" to="/"><v-icon icon="mdi-cup-water" /><span>Today</span></v-btn>
+      <v-btn value="/health" to="/health"><v-icon icon="mdi-heart-pulse" /><span>Health</span></v-btn>
+      <v-btn value="/goals" to="/goals"><v-icon icon="mdi-flag-checkered" /><span>Goals</span></v-btn>
+      <v-btn value="/groups" to="/groups"><v-icon icon="mdi-account-group" /><span>Groups</span></v-btn>
+      <v-btn value="/me" to="/me"><v-icon icon="mdi-account-circle" /><span>Me</span></v-btn>
+    </v-bottom-navigation>
+
+    <v-snackbar :model-value="!!mine.message" :timeout="2600" color="accent" rounded="pill" location="top" @update:model-value="(v) => !v && (mine.message = '')">
+      <b>{{ mine.message }}</b>
+    </v-snackbar>
+  </v-app>
+</template>
+
+<style scoped>
+.logo { font: 700 21px Fredoka, sans-serif !important; letter-spacing: 0; }
+.bnav { padding-bottom: env(safe-area-inset-bottom); }
+</style>

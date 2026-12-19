@@ -1,1 +1,58 @@
-# fitness
+# Splash Squad: family water challenge
+
+A phone-first web app: tap a glass every time you drink, race your groups to the weekly crown, and get email reminders with water-fact flashcards.
+
+- **Frontend:** Vue 3 + Vuetify (`frontend/`)
+- **Backend:** Python FastAPI (`backend/`)
+- **Database:** MySQL
+- One Docker image serves both the API (`/api/...`) and the built app.
+
+## Run it locally
+
+```bash
+docker compose up --build
+```
+
+- App: http://localhost:8080 (on a phone on the same Wi-Fi: `http://<Mac's IP>:8080`)
+- Test inbox (every email the app sends): http://localhost:8025
+- A local "Test sign-in" box replaces Google sign-in until `GOOGLE_CLIENT_ID` is set.
+
+Personal local settings go in `.env` (git-ignored):
+
+```
+ADMIN_EMAILS=you@gmail.com
+APP_URL=http://192.168.1.68:8080
+GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com
+```
+
+## How it works
+
+- **Your glasses belong to you.** Log once, and the same numbers show in every group you're in.
+- **Groups:** anyone can create one (they become **owner**). Owners can make people **captains**. Owners and captains invite by email, share link or QR code, and remove members. **Members** log their own glasses.
+- **Invite-only:** you can sign in only if you're in `ADMIN_EMAILS`, have an email invite, or arrive through a group link.
+- **App admin** (`ADMIN_EMAILS`): sees everyone and can remove access.
+- **Private health area** (only the person themself can see it): body details with BMI, a food diary (typed or spoken, counted by Claude or the built-in food list), steps and workouts.
+- **Plan coach:** Claude writes 3 plans from the profile and goal. The person picks one and follows it day by day, and can ask for a review of each day. Only body details and logs go to Claude, never names or emails.
+- **Personal goals** (private): 75 Hard, getting ready for a baby (women / men), pregnancy week tracker with guidance, get stronger, get fit, lose weight, or your own goal. Daily checklists with notes; water, steps and workout boxes tick themselves.
+- **AI safety:** every Claude call goes through `backend/app/ai.py`: shared app rules (cached), prompt-injection filter, `<user_input>` wrapping, off-topic refusal, structured answers only, daily caps per person. Chat photos are screened *before* anyone sees them (only food, drinks and workouts; selfies, documents and unsafe pics are blocked; unsafe attempts show up in Admin). Members can report a message; it hides until an owner/captain checks it.
+- **Group chat:** members chat, share meal photos (only when they choose to), and Coach Splash (Claude) comments on photos, answers `@coach` questions, and posts a daily 7 pm group nudge (owners/captains can also tap "Nudge"). Claude sees `[P1]`-style placeholders, never real names. Shared photos are stored in MySQL (phones shrink them to ~100 KB). Daily limits keep Claude costs small.
+- **Reminders:** each person picks every 1–6 hours, a time window and a time zone. They stop once the daily goal is hit.
+
+## Settings for deployment (Google Cloud)
+
+| Variable | What it's for |
+|---|---|
+| `INSTANCE_CONNECTION_NAME`, `DB_USER`, `DB_PASS`, `DB_NAME` | Cloud SQL (MySQL) connection over the unix socket |
+| `SECRET_KEY` | Signs login tokens. Long and random, kept in Secret Manager |
+| `GOOGLE_CLIENT_ID` | OAuth client (Web) for "Continue with Google". Add the site's URL to its authorised JavaScript origins |
+| `ADMIN_EMAILS` | Comma-separated Gmail addresses that are always app admins |
+| `APP_URL` | Public URL, used in invite links, QR codes and emails |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_TLS` | Real email sending (Gmail SMTP with an app password, SendGrid, etc.) |
+| `ANTHROPIC_API_KEY` | Claude key (keep it in Secret Manager). Turns on the food counter, the plan coach and day reviews. Without it, food is counted from the built-in list and the coach is off |
+| `CLAUDE_MODEL` | Optional. Defaults to `claude-haiku-5-5`. |
+| `TASK_KEY` | Secret for the reminder timer endpoint |
+| `DEV_LOGIN` | **Never set in production.** Local test sign-in only |
+
+**Reminder timer** (also sends the daily group nudges): create a Cloud Scheduler job that runs every 5 minutes and sends `POST {APP_URL}/api/tasks/reminders` with header `X-Task-Key: <TASK_KEY>`.
+
+Tables are created automatically on first start.

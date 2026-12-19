@@ -1,0 +1,30 @@
+html, body { overflow-x: clip; }
+body, .v-application { font-family: Nunito, system-ui, sans-serif !important; }
+h1, h2, h3, .fun-title, .v-card-title, .v-toolbar-title {
+  font-family: Fredoka, Nunito, sans-serif !important;
+  letter-spacing: 0 !important;
+}
+.fun-title { line-height: 1.08; font-weight: 700; }
+h1.fun-title { font-size: clamp(32px, 6vw, 52px); margin: 0 0 8px; }
+h2.fun-title { font-size: clamp(24px, 3.4vw, 30px); margin: 0 0 4px; }
+
+/* the wavy blue band at the top of each page */
+.band {
+  background: rgb(var(--v-theme-primary));
+  color: #fff;
+  position: relative;
+  padding: 24px 0 76px;
+}
+.band::after {
+  content: '';
+  position: absolute; left: 0; right: 0; bottom: -1px; height: 48px;
+  background: rgb(var(--v-theme-background));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 48' preserveAspectRatio='none'%3E%3Cpath d='M0 24 C150 0 300 48 450 24 S750 0 900 24 1050 48 1200 24 V48 H0Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 48' preserveAspectRatio='none'%3E%3Cpath d='M0 24 C150 0 300 48 450 24 S750 0 900 24 1050 48 1200 24 V48 H0Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+}
+.lift { margin-top: -44px; position: relative; z-index: 1; }
+.chunky { border: 2px solid rgba(var(--v-theme-primary), .18) !important; box-shadow: 0 6px 0 rgba(var(--v-theme-primary), .18) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

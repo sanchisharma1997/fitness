@@ -1,0 +1,72 @@
+"""Deciding who gets a reminder email right now.
+
+A person gets one when ALL of these are true:
+  - they turned reminders on,
+  - it's inside their chosen hours (in their own time zone),
+  - enough time has passed since the last one (their chosen "every N hours"),
+  - they haven't hit today's goal yet (no nagging once you're done!).
+"""
+import logging
+from datetime import date, datetime, timedelta, timezone
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import mailer
+from .facts import fact_for
+from .models import Intake, User
+
+log = logging.getLogger("reminders")
+
+
+def _zone(name: str):
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo(name)
+    except Exception:
+        return timezone.utc
+
+
+def user_now(user: User) -> datetime:
+    return datetime.now(_zone(user.timezone))
+
+
+def user_today(user: User) -> date:
+    return user_now(user).date()
+
+
+def is_due(user: User, now_utc: datetime) -> bool:
+    if not user.reminders_on:
+        return False
+    local = now_utc.astimezone(_zone(user.timezone))
+    if not (user.remind_from_hour <= local.hour < user.remind_to_hour):
+        return False
+    if user.last_reminded_at:
+        gap = now_utc.replace(tzinfo=None) - user.last_reminded_at
+        if gap < timedelta(hours=user.remind_every_hours) - timedelta(minutes=5):
+            return False
+    return True
+
+
+def send_due_reminders(db: Session) -> int:
+    now = datetime.now(timezone.utc)
+    sent = 0
+    for user in db.scalars(select(User).where(User.reminders_on.is_(True))):
+        if not is_due(user, now):
+            continue
+        today = db.scalar(select(Intake).where(Intake.user_id == user.id, Intake.day == user_today(user)))
+        glasses = today.glasses if today else 0
+        if glasses >= user.daily_target:
+            continue
+        fact = fact_for(user.fact_index)
+        from .coach import todays_move  # here, not at the top, to avoid a loop of imports
+        move = todays_move(db, user)
+        if mailer.send_reminder(user.email, user.name, glasses, user.daily_target, fact, move):
+            sent += 1
+        # Move the clock on even if sending failed, so we never spam on retries
+        user.last_reminded_at = now.replace(tzinfo=None)
+        user.fact_index += 1
+        db.commit()
+    if sent:
+        log.info("Sent %d reminder(s)", sent)
+    return sent
