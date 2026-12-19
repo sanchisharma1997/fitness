@@ -3,12 +3,14 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { api, session, setUser, ymd, addDays, mondayOf, parseYmd } from '../api'
 import { mine, loadMine, entryFor, sip } from '../myWater'
 import WaterGlass from '../components/WaterGlass.vue'
+import HabitTiles from '../components/HabitTiles.vue'
 import FlashCard from '../components/FlashCard.vue'
 
 const today = ref(ymd(new Date()))
 const day = ref(today.value)
 const groups = ref([])
 const party = ref(false)
+const ready = ref(false) // the server knows which day it is for this person
 const error = ref('')
 const needsHealth = ref(false)
 
@@ -19,6 +21,7 @@ onMounted(async () => {
     today.value = me.today
     day.value = me.today
     groups.value = me.groups
+    ready.value = true
     needsHealth.value = !me.has_health_profile
     await loadMine()
   } catch (e) {
@@ -118,6 +121,8 @@ const label = computed(() =>
         </div>
       </div>
     </v-card>
+
+    <HabitTiles v-if="ready" :day="day" :today="today" />
 
     <FlashCard />
 

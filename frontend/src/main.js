@@ -14,6 +14,7 @@ import SettingsView from './views/SettingsView.vue'
 import AdminView from './views/AdminView.vue'
 import HealthView from './views/HealthView.vue'
 import HealthSetupView from './views/HealthSetupView.vue'
+import BodyView from './views/BodyView.vue'
 import PlanView from './views/PlanView.vue'
 import GoalsView from './views/GoalsView.vue'
 import GoalView from './views/GoalView.vue'
@@ -28,8 +29,8 @@ const vuetify = createVuetify({
   theme: {
     defaultTheme: matchMedia('(prefers-color-scheme: dark)').matches ? 'pondNight' : 'pond',
     themes: {
-      pond: { dark: false, colors: { ...shared, background: '#f4fbff', surface: '#ffffff', 'surface-variant': '#e6f6ff', 'on-surface-variant': '#0b2533' } },
-      pondNight: { dark: true, colors: { ...shared, background: '#071a24', surface: '#0f2a38', 'surface-variant': '#163a4c', 'on-surface-variant': '#e8f6ff' } },
+      pond: { dark: false, colors: { ...shared, background: '#f4fbff', surface: '#ffffff', 'surface-variant': '#e6f6ff', 'on-surface-variant': '#0b2533', chart: '#0b7db8' } },
+      pondNight: { dark: true, colors: { ...shared, background: '#071a24', surface: '#0f2a38', 'surface-variant': '#163a4c', 'on-surface-variant': '#e8f6ff', chart: '#3db5f0' } },
     },
   },
   defaults: {
@@ -53,6 +54,7 @@ const router = createRouter({
     { path: '/join/:token', component: JoinView, props: true },
     { path: '/health', component: HealthView },
     { path: '/health/setup', component: HealthSetupView },
+    { path: '/body', component: BodyView },
     { path: '/plan', component: PlanView },
     { path: '/goals', component: GoalsView },
     { path: '/messages', component: MessagesView },

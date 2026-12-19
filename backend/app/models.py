@@ -176,6 +176,81 @@ class FoodEntry(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
+class HabitSettings(Base):
+    """Which daily goals someone tracks, and their own targets (None = worked out for them)."""
+
+    __tablename__ = "habit_settings"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    hidden: Mapped[str] = mapped_column(String(120), default="")  # comma list of goals switched off
+    sleep_goal_min: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    protein_goal_g: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    fiber_goal_g: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    alcohol_on: Mapped[bool] = mapped_column(Boolean, default=False)  # off until an adult switches it on
+
+
+class SleepLog(Base):
+    """How long someone slept. day = the morning they woke up."""
+
+    __tablename__ = "sleep_logs"
+    __table_args__ = (UniqueConstraint("user_id", "day", name="uq_sleep_user_day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    minutes: Mapped[int] = mapped_column(Integer)
+
+
+class Supplement(Base):
+    """A vitamin or tablet on someone's own list. Removing one ends it, so past days stay right."""
+
+    __tablename__ = "supplements"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    detail: Mapped[str] = mapped_column(String(60), default="")  # "after breakfast"
+    weekdays: Mapped[str] = mapped_column(String(7), default="0123456")  # 0 = Monday
+    started_on: Mapped[date] = mapped_column(Date)
+    ended_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)  # first day it's no longer due
+
+
+class SupplementLog(Base):
+    """A tablet taken on a day (no row = not taken)."""
+
+    __tablename__ = "supplement_logs"
+    __table_args__ = (UniqueConstraint("supplement_id", "day", name="uq_supplement_day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    supplement_id: Mapped[int] = mapped_column(ForeignKey("supplements.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+
+
+class AlcoholLog(Base):
+    """Drinks on a day. 0 means "none today". Never a goal, never scored, never shown to groups."""
+
+    __tablename__ = "alcohol_logs"
+    __table_args__ = (UniqueConstraint("user_id", "day", name="uq_alcohol_user_day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    drinks: Mapped[float] = mapped_column(Float)
+
+
+class BodyMeasurement(Base):
+    """One measurement on one day (kg, cm or %). Never a goal, never scored, never shown to groups."""
+
+    __tablename__ = "body_measurements"
+    __table_args__ = (UniqueConstraint("user_id", "kind", "day", name="uq_measure_user_kind_day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # a key from tracking.MEASURES
+    day: Mapped[date] = mapped_column(Date)
+    value: Mapped[float] = mapped_column(Float)
+
+
 class Plan(Base):
     """A plan Claude wrote for one person. status: option (one of 3 to pick), active, or old."""
 

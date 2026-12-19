@@ -26,11 +26,13 @@ from .chat import router as chat_router, send_group_nudges
 from .coach import router as coach_router
 from .goals import router as goals_router
 from .social import router as social_router
+from .tracking import router as tracking_router
 from .streaks import check_user_groups
 from .health import router as health_router
 from .models import (APP_ADMIN, APP_USER, CAPTAIN, MEMBER, OWNER, Activity, ChatMessage, ChatPhoto, DayReview, FoodEntry, Group,
                      AiUsage, ChatPresence, ChatReport, DirectChat, DirectMessage, Goal, GoalDay, HealthProfile, PhotoFlag,
-                     Intake, Invite, Membership, Plan, User)
+                     AlcoholLog, BodyMeasurement, HabitSettings, Intake, Invite, Membership, Plan, SleepLog, Supplement,
+                     SupplementLog, User)
 from .reminders import send_due_reminders, user_today
 
 logging.basicConfig(level=logging.INFO)
@@ -64,6 +66,7 @@ app.include_router(health_router)  # private: body details, food, steps
 app.include_router(coach_router)  # private: Claude's plans and day reviews
 app.include_router(chat_router)  # group chat (members only)
 app.include_router(goals_router)  # private: personal goals
+app.include_router(tracking_router)  # private: daily goals, sleep, vitamins, measurements
 app.include_router(social_router)  # coach switch, challenges, private chats
 
 COLORS = ["#1aa7ec", "#ff6b4a", "#7b61ff", "#ffb703", "#06b6a4", "#e84393", "#3d5afe", "#f77f00"]
@@ -84,6 +87,13 @@ FRIENDLY = {
     "weight_kg": "Weight should be between 20 and 300 kg",
     "age": "Age should be between 10 and 110",
     "step_goal": "Step goal should be between 1,000 and 50,000",
+    "minutes": "Sleep should be between 0 and 16 hours",
+    "drinks": "Drinks should be between 0 and 30",
+    "detail": "Keep the note under 60 letters",
+    "weekdays": "Pick at least one day",
+    "sleep_goal_min": "Sleep goal should be between 6 and 11 hours",
+    "protein_goal_g": "Protein goal should be between 20 and 250 g",
+    "fiber_goal_g": "Fibre goal should be between 10 and 60 g",
     "steps": "Steps should be between 0 and 150,000",
     "workout_minutes": "Workout time should be between 0 and 24 hours",
     "workout_days": "Pick 0 to 7 days a week",
@@ -591,7 +601,12 @@ def admin_remove(user_id: int, user: User = Depends(require_admin), db: Session 
         for m in db.scalars(select(DirectMessage).where(DirectMessage.chat_id == c.id)):
             db.delete(m)
         db.delete(c)
-    for table in (Intake, HealthProfile, Activity, FoodEntry, Plan, DayReview, AiUsage, PhotoFlag, ChatReport, ChatPresence):  # their private data goes too
+    for s in db.scalars(select(Supplement).where(Supplement.user_id == target.id)):
+        for row in db.scalars(select(SupplementLog).where(SupplementLog.supplement_id == s.id)):
+            db.delete(row)
+        db.delete(s)
+    for table in (Intake, HealthProfile, Activity, FoodEntry, Plan, DayReview, AiUsage, PhotoFlag, ChatReport, ChatPresence,
+                  HabitSettings, SleepLog, AlcoholLog, BodyMeasurement):  # their private data goes too
         for row in db.scalars(select(table).where(table.user_id == target.id)):
             db.delete(row)
     db.delete(target)

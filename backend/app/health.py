@@ -18,8 +18,9 @@ from sqlalchemy.orm import Session
 from . import ai, nutrition
 from .auth import current_user
 from .db import get_db
-from .models import Activity, FoodEntry, HealthProfile, User
+from .models import Activity, FoodEntry, HealthProfile, SleepLog, User
 from .reminders import user_today
+from .tracking import keep_profile_weight, save_measure
 
 router = APIRouter(prefix="/api/me")
 
@@ -129,6 +130,9 @@ def get_health_profile(user: User = Depends(current_user), db: Session = Depends
 @router.put("/health")
 def save_health_profile(body: HealthProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     p = _profile(db, user) or HealthProfile(user_id=user.id)
+    new_weight = body.weight_kg if body.weight_kg != p.weight_kg else None
+    if new_weight:
+        keep_profile_weight(db, user)  # the old one joins the history before it's replaced
     data = body.model_dump()
     data["workout_types"] = ",".join(w for w in data["workout_types"] if w in WORKOUTS)
     data["food_notes"] = (data["food_notes"] or "").strip() or None
@@ -136,6 +140,8 @@ def save_health_profile(body: HealthProfileIn, user: User = Depends(current_user
         setattr(p, key, value)
     db.add(p)
     db.commit()
+    if new_weight:  # keep the weight history in step with the profile
+        save_measure(db, user, "weight", user_today(user), new_weight)
     db.refresh(p)
     return profile_out(p)
 
@@ -160,6 +166,8 @@ def health_week(end: Optional[date] = None, user: User = Depends(current_user), 
         FoodEntry.user_id == user.id, FoodEntry.day >= start, FoodEntry.day <= end)).all()
     acts = {a.day: a for a in db.scalars(select(Activity).where(
         Activity.user_id == user.id, Activity.day >= start, Activity.day <= end))}
+    sleep = {s.day: s.minutes for s in db.scalars(select(SleepLog).where(
+        SleepLog.user_id == user.id, SleepLog.day >= start, SleepLog.day <= end))}
     days = []
     for i in range(7):
         d = start + timedelta(days=i)
@@ -169,6 +177,8 @@ def health_week(end: Optional[date] = None, user: User = Depends(current_user), 
             "day": d.isoformat(),
             "calories": round(sum(f.calories for f in eaten)),
             "protein_g": round(sum(f.protein_g for f in eaten), 1),
+            "fiber_g": round(sum(f.fiber_g for f in eaten), 1),
+            "sleep_minutes": sleep.get(d, 0),
             "steps": a.steps if a else 0,
             "workout_minutes": a.workout_minutes if a else 0,
         })

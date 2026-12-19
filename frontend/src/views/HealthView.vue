@@ -1,9 +1,11 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { api, addDays, parseYmd } from '../api'
 import { chime } from '../fun'
 import { shrink } from '../photo'
 
+const route = useRoute()
 const today = ref('')
 const day = ref('')
 const profile = ref(null)
@@ -35,7 +37,8 @@ onMounted(async () => {
     profile.value = h.profile
     claudeOn.value = h.claude_counter
     today.value = h.today
-    day.value = h.today
+    const asked = String(route.query.day || '') // the Today page links to the day you were on
+    day.value = /^\d{4}-\d\d-\d\d$/.test(asked) && asked < h.today ? asked : h.today
     myPlan.value = await api('/me/plan').catch(() => null)
     myGroups.value = (await api('/me').catch(() => ({ groups: [] }))).groups
   } catch (e) {
@@ -45,7 +48,8 @@ onMounted(async () => {
 
 async function loadDay() {
   if (!day.value) return
-  const [d, w] = await Promise.all([api('/me/health/day/' + day.value), api('/me/health/week?end=' + day.value)])
+  const [d, w, t] = await Promise.all([api('/me/health/day/' + day.value), api('/me/health/week?end=' + day.value), api('/me/track/' + day.value)])
+  aims.value = t.targets
   data.value = d
   week.value = w.days
   steps.value = d.activity.steps || null
@@ -62,6 +66,7 @@ const dayLabel = computed(() => {
 })
 
 // ---------- goals ----------
+const aims = ref({}) // the person's own protein and fibre targets
 const guide = computed(() => profile.value?.guide)
 const stepGoal = computed(() => profile.value?.step_goal || 8000)
 const pct = (v, g) => (g ? Math.min(100, Math.round((v / g) * 100)) : 0)
@@ -70,9 +75,8 @@ const ring = computed(() => {
   const g = guide.value || {}
   return [
     { k: 'Calories', v: Math.round(t.calories || 0), g: g.calories, unit: 'kcal', color: 'secondary' },
-    { k: 'Protein', v: Math.round(t.protein_g || 0), g: g.protein_g, unit: 'g', color: 'primary' },
-    { k: 'Carbs', v: Math.round(t.carbs_g || 0), g: g.carbs_g, unit: 'g', color: 'accent' },
-    { k: 'Fat', v: Math.round(t.fat_g || 0), g: g.fat_g, unit: 'g', color: 'success' },
+    { k: 'Protein', v: Math.round(t.protein_g || 0), g: aims.value.protein, unit: 'g', color: 'primary' },
+    { k: 'Fibre', v: Math.round(t.fiber_g || 0), g: aims.value.fiber, unit: 'g', color: 'success' },
   ]
 })
 
@@ -305,13 +309,14 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
       </div>
       <div class="rings">
         <div v-for="r in ring" :key="r.k" class="text-center">
-          <v-progress-circular :model-value="pct(r.v, r.g)" :color="r.color" size="76" width="9" bg-color="surface-variant">
+          <v-progress-circular :model-value="pct(r.v, r.g)" :color="r.color" size="88" width="10" bg-color="surface-variant">
             <span class="fun-title text-subtitle-1">{{ r.v }}</span>
           </v-progress-circular>
           <div class="font-weight-bold text-body-2 mt-1">{{ r.k }}</div>
           <div class="text-caption text-medium-emphasis">{{ r.g ? `of ${r.g} ${r.unit}` : r.unit }}</div>
         </div>
       </div>
+      <p class="text-body-2 text-center mt-3 mb-0">Carbs <b>{{ Math.round(data.totals.carbs_g) }}</b>{{ guide ? ` of ${guide.carbs_g}` : '' }} g · Fat <b>{{ Math.round(data.totals.fat_g) }}</b>{{ guide ? ` of ${guide.fat_g}` : '' }} g</p>
       <p v-if="guide" class="text-caption text-medium-emphasis mb-0 mt-3">Daily guide worked out from your height, weight, age and workouts. It's a rough guide, not medical advice.</p>
     </v-card>
 
@@ -356,7 +361,7 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
           <div v-for="(it, i) in preview.items" :key="i" class="item d-flex align-center py-2">
             <div class="flex-grow-1" style="min-width: 0">
               <div class="font-weight-bold text-capitalize">{{ it.name }}</div>
-              <div class="text-caption text-medium-emphasis">{{ it.amount }} · P {{ it.protein_g }} g · C {{ it.carbs_g }} g · F {{ it.fat_g }} g</div>
+              <div class="text-caption text-medium-emphasis">{{ it.amount }} · P {{ it.protein_g }} g · C {{ it.carbs_g }} g · F {{ it.fat_g }} g · Fibre {{ it.fiber_g }} g</div>
             </div>
             <b class="mx-2">{{ Math.round(it.calories) }}</b>
             <v-btn icon="mdi-close" size="small" variant="text" :aria-label="`Remove ${it.name}`" @click="dropItem(i)" />
@@ -399,10 +404,18 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
         <div v-for="f in m.foods" :key="f.id" class="logged d-flex align-center pa-2 mb-1">
           <div class="flex-grow-1" style="min-width: 0">
             <div class="text-body-2 text-truncate">{{ f.text }}</div>
-            <div class="text-caption text-medium-emphasis">{{ Math.round(f.calories) }} kcal · protein {{ Math.round(f.protein_g) }} g</div>
+            <div class="text-caption text-medium-emphasis">{{ Math.round(f.calories) }} kcal · protein {{ Math.round(f.protein_g) }} g · fibre {{ Math.round(f.fiber_g) }} g</div>
           </div>
           <v-btn icon="mdi-delete-outline" size="small" variant="text" :aria-label="`Delete ${f.text}`" @click="removeFood(f)" />
         </div>
+      </div>
+    </v-card>
+
+    <v-card class="chunky pa-4" elevation="0" to="/body">
+      <div class="d-flex align-center ga-3">
+        <span class="text-h4" aria-hidden="true">📏</span>
+        <div class="flex-grow-1"><div class="fun-title text-h6">My measurements</div><div class="text-body-2 text-medium-emphasis">Weight, waist, arms and more, over time</div></div>
+        <v-icon icon="mdi-chevron-right" />
       </div>
     </v-card>
 
@@ -445,7 +458,7 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
 .narrow { max-width: 640px; }
 .plan-card { border-color: rgba(var(--v-theme-secondary), .35) !important; }
 .d-grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
-.rings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.rings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .snap.small { width: 56px; height: 56px; }
 .share { border: 2px dashed rgba(var(--v-theme-primary), .4); border-radius: 16px; }
 .snap { width: 92px; height: 92px; object-fit: cover; border-radius: 14px; flex-shrink: 0; }
@@ -460,5 +473,4 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
 .bar-wrap { height: 80px; display: flex; align-items: flex-end; background: rgb(var(--v-theme-surface-variant)); border-radius: 8px; overflow: hidden; }
 .bar { width: 100%; background: rgb(var(--v-theme-primary)); border-radius: 8px 8px 0 0; min-height: 3px; transition: height .4s; }
 .bar.hit { background: rgb(var(--v-theme-success)); }
-@media (max-width: 400px) { .rings :deep(.v-progress-circular) { width: 64px !important; height: 64px !important; } }
 </style>

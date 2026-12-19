@@ -20,6 +20,7 @@ from .models import Activity, ChallengeEvent, ChatMessage, Goal, GoalDay, Health
 from . import ai
 from .nutrition import claude_ready
 from .reminders import user_today
+from .tracking import save_measure
 
 log = logging.getLogger("goals")
 router = APIRouter(prefix="/api/me/goals")
@@ -369,8 +370,11 @@ def save_day(goal_id: int, day: date, body: DayIn, user: User = Depends(current_
         db.add(row)
     row.checks_json = json.dumps({k: v.model_dump() for k, v in body.checks.items() if k in keys})
     row.note = (body.note or "").strip() or None
+    new_weight = body.weight_kg if body.weight_kg != row.weight_kg else None
     row.weight_kg = body.weight_kg
     db.commit()
+    if new_weight:  # one weight history, wherever it was typed in
+        save_measure(db, user, "weight", day, new_weight)
     _maybe_cheer(db, user, g, day)
     gid = _linked_group(db, user, g)
     if gid:
