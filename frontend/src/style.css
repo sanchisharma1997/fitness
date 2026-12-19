@@ -8,19 +8,58 @@ h1, h2, h3, .fun-title, .v-card-title, .v-toolbar-title {
 h1.fun-title { font-size: clamp(32px, 6vw, 52px); margin: 0 0 8px; }
 h2.fun-title { font-size: clamp(24px, 3.4vw, 30px); margin: 0 0 4px; }
 
-/* the wavy blue band at the top of each page */
+/* the blue water at the top of each page. Two waves drift past each other; waves.js makes them rush and splash. */
 .band {
   background: rgb(var(--v-theme-primary));
   color: #fff;
   position: relative;
   padding: 24px 0 76px;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.band > .v-container { position: relative; z-index: 1; }
+.band::before, .band::after {
+  content: '';
+  position: absolute; left: 0; bottom: -1px;
+  pointer-events: none;
+  will-change: transform;
+}
+/* each wave is one pattern wider than the page, and slides by exactly one pattern, so it never jumps */
+.band::before {
+  width: calc(100% + 800px); height: 62px;
+  background: rgba(255, 255, 255, .22);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='48' viewBox='0 0 800 48'%3E%3Cpath d='M0 22 C130 -4 270 -4 400 22 S670 48 800 22 V48 H0Z'/%3E%3C/svg%3E") 0 0/800px 62px repeat-x;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='48' viewBox='0 0 800 48'%3E%3Cpath d='M0 22 C130 -4 270 -4 400 22 S670 48 800 22 V48 H0Z'/%3E%3C/svg%3E") 0 0/800px 62px repeat-x;
+  animation: drift-back 17s linear infinite;
 }
 .band::after {
-  content: '';
-  position: absolute; left: 0; right: 0; bottom: -1px; height: 48px;
+  width: calc(100% + 600px); height: 48px;
   background: rgb(var(--v-theme-background));
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 48' preserveAspectRatio='none'%3E%3Cpath d='M0 24 C150 0 300 48 450 24 S750 0 900 24 1050 48 1200 24 V48 H0Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;
-          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 48' preserveAspectRatio='none'%3E%3Cpath d='M0 24 C150 0 300 48 450 24 S750 0 900 24 1050 48 1200 24 V48 H0Z'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='48' viewBox='0 0 600 48'%3E%3Cpath d='M0 24 C100 4 200 4 300 24 S500 44 600 24 V48 H0Z'/%3E%3C/svg%3E") 0 0/600px 48px repeat-x;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='48' viewBox='0 0 600 48'%3E%3Cpath d='M0 24 C100 4 200 4 300 24 S500 44 600 24 V48 H0Z'/%3E%3C/svg%3E") 0 0/600px 48px repeat-x;
+  animation: drift-front 11s linear infinite;
+}
+@keyframes drift-front { to { transform: translateX(-600px); } }
+@keyframes drift-back { from { transform: translateX(-800px); } to { transform: translateX(0); } }
+
+.band .ripple, .band .droplet { position: absolute; pointer-events: none; }
+.band .ripple {
+  width: var(--size); height: calc(var(--size) * .5);
+  margin: calc(var(--size) * -.25) 0 0 calc(var(--size) * -.5);
+  border: 2px solid rgba(255, 255, 255, .6); border-radius: 50%;
+  animation: ripple .9s ease-out forwards;
+}
+.band .droplet {
+  width: 10px; height: 13px; margin: -6px 0 0 -5px;
+  background: #d9f2ff; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  animation: droplet .8s linear forwards;
+}
+@keyframes ripple { from { transform: scale(.1); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+@keyframes droplet {
+  0% { transform: translate(0, 0) scale(var(--s)); animation-timing-function: cubic-bezier(.2, .6, .5, 1); }
+  45% { transform: translate(calc(var(--x) * .5), var(--up)) scale(var(--s)); animation-timing-function: cubic-bezier(.5, 0, .9, .5); }
+  85% { opacity: 1; }
+  100% { transform: translate(var(--x), 34px) scale(var(--s)); opacity: 0; }
 }
 .lift { margin-top: -44px; position: relative; z-index: 1; }
 .chunky { border: 2px solid rgba(var(--v-theme-primary), .18) !important; box-shadow: 0 6px 0 rgba(var(--v-theme-primary), .18) !important; }

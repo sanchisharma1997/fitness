@@ -23,6 +23,7 @@ import MessagesView from './views/MessagesView.vue'
 import DmView from './views/DmView.vue'
 import ChatView from './views/ChatView.vue'
 import './style.css'
+import { startWaves } from './waves'
 
 const shared = { primary: '#1aa7ec', secondary: '#ff6b4a', accent: '#ffb703', success: '#06b6a4', error: '#d64545' }
 
@@ -77,3 +78,4 @@ router.beforeEach((to) => {
 })
 
 createApp(App).use(router).use(vuetify).mount('#app')
+startWaves()
