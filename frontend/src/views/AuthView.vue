@@ -95,7 +95,7 @@ onMounted(async () => {
         </p>
 
         <div class="d-flex justify-center" style="min-height: 44px">
-          <div ref="gbtn"></div>
+          <div ref="gbtn" class="gbtn"></div>
           <v-progress-circular v-if="cfg?.google_client_id === undefined && !error" indeterminate color="primary" />
         </div>
         <v-alert v-if="cfg && !cfg.google_client_id" type="info" variant="tonal" class="mt-1" rounded="lg" density="compact" icon="mdi-google">
@@ -122,6 +122,11 @@ onMounted(async () => {
 
 <style scoped>
 .hero { padding: 48px 0 110px; }
+/* Google's button is a cross-origin iframe. When the page's color-scheme is dark and the
+   iframe's is light, Chrome paints an opaque white backdrop behind it (white box around the
+   blue pill). Matching the scheme keeps the iframe transparent. */
+.gbtn { color-scheme: light; line-height: 0; }
+.gbtn :deep(iframe) { color-scheme: light; }
 .grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 40px; align-items: center; max-width: 1180px; }
 .auth { position: relative; margin-top: 70px; overflow: visible; }
 .glass-wrap { position: absolute; top: -70px; left: 50%; transform: translateX(-50%); }
