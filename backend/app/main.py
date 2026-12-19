@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import random
@@ -36,6 +37,28 @@ app = FastAPI(title="Splash Squad API")
 
 origins = [o for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
+
+
+class LimitBusyRequests:
+    """Work on a limited number of requests at once; the rest wait their turn.
+
+    Requests run on 40 shared threads, and each needs a database connection. With a small
+    connection pool, 40+ requests at once could leave every thread waiting for a connection
+    while the requests holding the connections wait for a thread, and nothing moves.
+    Staying under 40 always leaves a thread free to finish.
+    """
+
+    def __init__(self, app, limit: int = 30):
+        self.app, self.slots = app, asyncio.Semaphore(limit)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        async with self.slots:
+            await self.app(scope, receive, send)
+
+
+app.add_middleware(LimitBusyRequests)
 app.include_router(health_router)  # private: body details, food, steps
 app.include_router(coach_router)  # private: Claude's plans and day reviews
 app.include_router(chat_router)  # group chat (members only)

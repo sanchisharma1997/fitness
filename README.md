@@ -46,6 +46,8 @@ GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com
 | Variable | What it's for |
 |---|---|
 | `INSTANCE_CONNECTION_NAME`, `DB_USER`, `DB_PASS`, `DB_NAME` | Cloud SQL (MySQL) connection over the unix socket |
+| `DATABASE_URL` | Or a full database URL instead of the four above. Postgres works too: `postgresql+psycopg://user:pass@host/name` |
+| `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | Optional. Database connections per instance (defaults 5 and 10). Use small numbers on a shared database |
 | `SECRET_KEY` | Signs login tokens. Long and random, kept in Secret Manager |
 | `GOOGLE_CLIENT_ID` | OAuth client (Web) for "Continue with Google". Add the site's URL to its authorised JavaScript origins |
 | `ADMIN_EMAILS` | Comma-separated Gmail addresses that are always app admins |
