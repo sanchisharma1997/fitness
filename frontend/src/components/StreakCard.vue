@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { api, parseYmd, session } from '../api'
 import { chime } from '../fun'
 import { mine } from '../myWater'
+import BadgeParty from './BadgeParty.vue'
 
 const props = defineProps({ version: Number }) // goes up whenever something was logged
 const s = ref(null)
@@ -66,6 +67,8 @@ const dayName = (d, weekday) => parseYmd(d).toLocaleDateString(undefined, { week
       <template v-if="s.to_next_shield">{{ s.shields ? 'Next' : 'A' }} shield in {{ plural(s.to_next_shield) }}: it covers one missed day.</template>
       <template v-else>Your shields are full. Each covers one missed day.</template>
     </p>
+    <v-btn to="/badges" variant="tonal" size="small" class="mt-3" prepend-icon="mdi-medal">My badges: {{ s.badges.earned }} of {{ s.badges.total }}</v-btn>
+    <BadgeParty :badges="s.badges.new" />
   </v-card>
 </template>
 

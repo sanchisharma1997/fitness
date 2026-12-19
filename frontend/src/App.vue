@@ -8,7 +8,7 @@ import { APP_NAME } from './brand'
 import WiggleDrop from './components/WiggleDrop.vue'
 
 const route = useRoute()
-const tab = computed(() => (route.path.startsWith('/groups') || route.path.startsWith('/messages') ? '/groups' : route.path.startsWith('/goals') ? '/goals' : route.path.startsWith('/health') || route.path.startsWith('/body') || route.path.startsWith('/plan') ? '/health' : route.path.startsWith('/me') || route.path.startsWith('/admin') ? '/me' : '/'))
+const tab = computed(() => (route.path.startsWith('/groups') || route.path.startsWith('/messages') ? '/groups' : route.path.startsWith('/goals') ? '/goals' : route.path.startsWith('/health') || route.path.startsWith('/body') || route.path.startsWith('/plan') ? '/health' : route.path.startsWith('/me') || route.path.startsWith('/badges') || route.path.startsWith('/admin') ? '/me' : '/'))
 const showNav = computed(() => session.token && !route.path.startsWith('/login'))
 const inChat = computed(() => route.path.endsWith('/chat') || /^\/messages\/\d+/.test(route.path)) // chats use the bottom of the screen for typing
 

@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import mailer, scores
+from . import badges, mailer, scores
 from .brand import APP_NAME
 from .auth import ADMIN_EMAILS, DEV_LOGIN, GOOGLE_CLIENT_ID, current_user, make_token, require_admin, verify_google_credential
 from .db import Base, engine, get_db
@@ -30,7 +30,7 @@ from .tracking import router as tracking_router
 from .health import router as health_router
 from .models import (APP_ADMIN, APP_USER, CAPTAIN, MEMBER, OWNER, Activity, ChatMessage, ChatPhoto, DayReview, FoodEntry, Group, InviteLink,
                      AiUsage, ChatPresence, ChatReport, DirectChat, DirectMessage, Goal, GoalDay, HealthProfile, PhotoFlag,
-                     AlcoholLog, BodyMeasurement, DayScore, HabitSettings, Intake, Invite, Membership, Plan, SleepLog, Supplement,
+                     AlcoholLog, BodyMeasurement, DayScore, EarnedBadge, HabitSettings, Intake, Invite, Membership, Plan, SleepLog, Supplement,
                      SupplementLog, User)
 from .reminders import send_due_reminders, user_today
 
@@ -67,6 +67,7 @@ app.include_router(chat_router)  # group chat (members only)
 app.include_router(goals_router)  # private: personal goals
 app.include_router(tracking_router)  # private: daily goals, sleep, vitamins, measurements
 app.include_router(scores.router)  # private: daily score, streak and shields
+app.include_router(badges.router)  # private, except badges someone chooses to show
 app.include_router(social_router)  # coach switch, challenges, private chats
 
 COLORS = ["#1aa7ec", "#ff6b4a", "#7b61ff", "#ffb703", "#06b6a4", "#e84393", "#3d5afe", "#f77f00"]
@@ -403,13 +404,15 @@ def group_week(group_id: int, start: Optional[date] = None,
         Intake.user_id.in_(ids), Intake.day >= monday, Intake.day <= monday + timedelta(days=6)
     )).all()
     runner = mine.role in (OWNER, CAPTAIN)
+    shown = badges.shown_by(db, ids)
     return {
         "group": {"id": g.id, "name": g.name, "my_role": mine.role,
                   "share_link": join_link(g) if runner else None},
         "week_start": monday.isoformat(),
         "members": [
             {"user_id": m.user_id, "name": m.user.name, "picture": m.user.picture, "color": m.user.color,
-             "daily_target": m.user.daily_target, "role": m.role, "is_me": m.user_id == user.id}
+             "daily_target": m.user.daily_target, "role": m.role, "is_me": m.user_id == user.id,
+             "badges": shown[m.user_id]}
             for m in g.memberships
         ],
         "intake": [intake_out(i) for i in rows],
@@ -644,7 +647,7 @@ def admin_remove(user_id: int, user: User = Depends(require_admin), db: Session 
             db.delete(row)
         db.delete(s)
     for table in (Intake, HealthProfile, Activity, FoodEntry, Plan, DayReview, AiUsage, PhotoFlag, ChatReport, ChatPresence,
-                  HabitSettings, SleepLog, AlcoholLog, BodyMeasurement, DayScore):  # their private data goes too
+                  HabitSettings, SleepLog, AlcoholLog, BodyMeasurement, DayScore, EarnedBadge):  # their private data goes too
         for row in db.scalars(select(table).where(table.user_id == target.id)):
             db.delete(row)
     db.delete(target)

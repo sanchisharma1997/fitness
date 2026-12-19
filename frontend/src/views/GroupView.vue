@@ -274,6 +274,7 @@ function toast(text, color = 'primary') {
           <v-chip v-if="scoreOf(m, day)" size="x-small" variant="tonal" :color="scoreOf(m, day).met === scoreOf(m, day).total ? 'success' : undefined">{{ scoreOf(m, day).met }} of {{ scoreOf(m, day).total }} goals</v-chip>
           <v-chip v-if="m.role !== 'member'" size="x-small" variant="tonal">{{ ROLE[m.role] }}</v-chip>
         </div>
+        <div v-if="m.badges?.length" class="worn"><span v-for="b in m.badges" :key="b.key" role="img" :title="`${b.name}: ${b.how}`" :aria-label="`Badge: ${b.name}`">{{ b.emoji }}</span></div>
         <WaterGlass :value="entry(m, day).glasses" :target="m.daily_target" :color="m.color" :size="86" :tappable="m.is_me" class="mx-auto" @tap="sip(day, 1)" />
         <p class="count"><b>{{ entry(m, day).glasses }}</b>/{{ m.daily_target }}</p>
         <v-progress-linear :model-value="(entry(m, day).glasses / m.daily_target) * 100" :color="entry(m, day).glasses >= m.daily_target ? 'accent' : m.color" height="8" rounded />
@@ -439,6 +440,8 @@ function toast(text, color = 'primary') {
 .phead { display: flex; align-items: center; gap: 8px; text-align: start; }
 .pname { overflow-wrap: anywhere; }
 .badges { display: flex; flex-wrap: wrap; gap: 4px; min-height: 22px; margin: 6px 0 4px; }
+.worn { display: flex; justify-content: center; gap: 6px; margin: 4px 0 6px; font-size: 17px; }
+.worn span { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #ffd166; }
 .count { margin: 4px 0; font-size: 15px; }
 .count b { font: 700 26px Fredoka, sans-serif; }
 .party { animation: wiggle .5s; }

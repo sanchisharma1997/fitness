@@ -154,7 +154,8 @@ def my_streak(user: User = Depends(current_user), db: Session = Depends(get_db))
     row = db.scalar(select(DayScore).where(DayScore.user_id == user.id, DayScore.day == today))
     w = walk(_good_days(db, [user])[user.id], today)
     states = w.pop("states")
-    return {**w, "today": {"met": row.met, "total": row.total, "need": needed(row.total), "good": row.good},
+    from .badges import for_streak_card
+    return {**w, "badges": for_streak_card(db, user), "today": {"met": row.met, "total": row.total, "need": needed(row.total), "good": row.good},
             "to_next_shield": SHIELD_EVERY - w["current"] % SHIELD_EVERY if w["shields"] < MAX_SHIELDS else None,
             "days": [{"day": d.isoformat(), "state": states.get(d, "none")}
                      for d in (today - timedelta(days=i) for i in range(6, -1, -1))]}

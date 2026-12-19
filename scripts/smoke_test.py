@@ -66,5 +66,9 @@ seen = call("GET", f"/api/groups/{group}/streak").json()
 assert seen["members"][me] == 1 and seen["scores"][me] == {"met": 4, "total": 6, "good": True}, seen
 assert call("GET", f"/api/groups/{group}").json()["scores"], "the group has no scores for the crown"
 assert call("GET", "/api/me/plan").json()["next"] is None
+badges = {b["key"]: b for b in call("GET", "/api/me/badges").json()["badges"]}
+assert badges["spark"]["earned_on"] == today and badges["sip"]["earned_on"] and not badges["crown"]["earned_on"], badges
+call("PUT", "/api/me/badges/spark", json={"shown": True})
+assert [b["key"] for b in call("GET", f"/api/groups/{group}").json()["members"][0]["badges"]] == ["spark"]
 call("POST", "/api/tasks/reminders", headers={"X-Task-Key": "smoke"})
 print("All checks passed")

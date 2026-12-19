@@ -502,6 +502,20 @@ class DayScore(Base):
     water_counts: Mapped[bool] = mapped_column(Boolean, default=False)  # a day from before scores: water alone is enough
 
 
+class EarnedBadge(Base):
+    """A badge someone earned (see badges.py). Kept for good. Groups see it only if shown is on."""
+
+    __tablename__ = "earned_badges"
+    __table_args__ = (UniqueConstraint("user_id", "badge", name="uq_badge_user"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    badge: Mapped[str] = mapped_column(String(20))
+    earned_on: Mapped[date] = mapped_column(Date)
+    seen: Mapped[bool] = mapped_column(Boolean, default=False)  # celebrated with them yet?
+    shown: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class ChatPresence(Base):
     """Who has a chat open right now (and whether they're typing). room = 'g:<group id>' or 'd:<chat id>'."""
 

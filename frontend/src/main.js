@@ -22,6 +22,7 @@ import GoalView from './views/GoalView.vue'
 import MessagesView from './views/MessagesView.vue'
 import DmView from './views/DmView.vue'
 import ChatView from './views/ChatView.vue'
+import BadgesView from './views/BadgesView.vue'
 import './style.css'
 import { startWaves } from './waves'
 
@@ -65,6 +66,7 @@ const router = createRouter({
     { path: '/messages/:id', component: DmView, props: true },
     { path: '/goals/:id', component: GoalView, props: true },
     { path: '/me', component: SettingsView },
+    { path: '/badges', component: BadgesView },
     { path: '/admin', component: AdminView, meta: { admin: true } },
     { path: '/:rest(.*)', redirect: '/' },
   ],
