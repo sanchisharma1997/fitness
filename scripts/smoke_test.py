@@ -44,5 +44,13 @@ today = datetime.now(timezone.utc).date().isoformat()
 saved = call("PUT", f"/api/me/intake/{today}", json={"glasses": 3}).json()
 assert saved["glasses"] == 3, saved
 assert any(d["glasses"] == 3 for d in call("GET", "/api/me/week").json()["intake"]), "the glass was not saved"
+call("PUT", "/api/me/health", json={"height_cm": 170, "weight_kg": 70, "age": 30})
+call("PUT", f"/api/me/sleep/{today}", json={"minutes": 450})
+vitamin = call("POST", "/api/me/supplements", json={"name": "Vitamin D"}).json()["id"]
+call("PUT", f"/api/me/supplements/{vitamin}/day/{today}", json={"taken": True})
+call("PUT", f"/api/me/measurements/{today}", json={"values": {"waist": 88, "weight": 69}})
+met = {g["key"] for g in call("GET", f"/api/me/track/{today}").json()["goals"] if g["met"]}
+assert met == {"sleep", "vitamins"}, met
+assert call("GET", "/api/me/health").json()["profile"]["weight_kg"] == 69, "the new weight did not reach the profile"
 call("POST", "/api/tasks/reminders", headers={"X-Task-Key": "smoke"})
 print("All checks passed")
