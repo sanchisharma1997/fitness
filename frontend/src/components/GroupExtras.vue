@@ -79,7 +79,9 @@ const canStart = () => choice.value?.program && (choice.value.program !== 'custo
           <h2 class="fun-title">Group streak: {{ streak.group_streak }} day{{ streak.group_streak === 1 ? '' : 's' }}</h2>
           <div class="text-body-2">{{ streak.today.met ? "Today's is in! 🎉" : 'To keep it today, the group needs both:' }}</div>
         </div>
+        <div v-if="streak.shields" class="shields" :title="`${streak.shields} shield${streak.shields === 1 ? '' : 's'}: each saves the streak if the group misses a day`" :aria-label="`${streak.shields} shields`">{{ '🛡️'.repeat(streak.shields) }}</div>
       </div>
+      <p v-if="streak.saved_yesterday" class="text-body-2 mt-3 mb-0">🛡️ A shield saved the streak yesterday.</p>
       <template v-if="!streak.today.met">
         <div class="mt-3">
           <div class="d-flex justify-space-between text-body-2 mb-1">
@@ -98,12 +100,13 @@ const canStart = () => choice.value?.program && (choice.value.program !== 'custo
         <v-btn :to="`/groups/${groupId}/chat`" size="small" variant="tonal" color="secondary" prepend-icon="mdi-camera" class="mt-3">Share my plate</v-btn>
       </template>
       <div class="mt-4">
-        <div class="text-caption font-weight-bold mb-1">Personal water streaks</div>
+        <div class="text-caption font-weight-bold mb-1">Everyone's own goals today, and their streak</div>
         <div class="d-flex flex-wrap ga-2">
-          <v-chip v-for="p in people" :key="p.id" size="small" :variant="streak.members[p.id] ? 'flat' : 'outlined'" :color="streak.members[p.id] ? 'secondary' : undefined">
-            {{ p.is_me ? 'You' : p.name.split(' ')[0] }} 🔥 {{ streak.members[p.id] || 0 }}
+          <v-chip v-for="p in people" :key="p.id" size="small" :variant="streak.scores[p.id]?.good ? 'flat' : 'outlined'" :color="streak.scores[p.id]?.good ? 'secondary' : undefined">
+            {{ p.is_me ? 'You' : p.name.split(' ')[0] }}<template v-if="streak.scores[p.id]">&nbsp;<b>{{ streak.scores[p.id].met }}/{{ streak.scores[p.id].total }}</b></template>&nbsp;· 🔥 {{ streak.members[p.id] || 0 }}
           </v-chip>
         </div>
+        <p class="text-caption text-medium-emphasis mt-2 mb-0">Only the count is shared, never which goals. Every 7 group streak days earn a shield (up to 2), and a shield covers one missed day.</p>
       </div>
     </v-card>
 
@@ -193,6 +196,7 @@ const canStart = () => choice.value?.program && (choice.value.program !== 'custo
 .fire { font-size: 44px; line-height: 1; filter: grayscale(1); opacity: .55; }
 .fire.lit { filter: none; opacity: 1; animation: flick 1.2s ease-in-out infinite; }
 @keyframes flick { 50% { transform: scale(1.12) rotate(-4deg); } }
+.shields { font-size: 24px; white-space: nowrap; }
 .litcard { background: linear-gradient(160deg, #fff1e6, rgb(var(--v-theme-surface)) 55%); }
 .bar { height: 12px; border-radius: 99px; background: rgba(var(--v-theme-primary), .12); overflow: hidden; }
 .fill { height: 100%; background: rgb(var(--v-theme-secondary)); border-radius: 99px; transition: width .5s; }

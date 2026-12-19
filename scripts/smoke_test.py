@@ -55,5 +55,16 @@ call("PUT", f"/api/me/measurements/{today}", json={"values": {"waist": 88, "weig
 met = {g["key"] for g in call("GET", f"/api/me/track/{today}").json()["goals"] if g["met"]}
 assert met == {"sleep", "vitamins"}, met
 assert call("GET", "/api/me/health").json()["profile"]["weight_kg"] == 69, "the new weight did not reach the profile"
+streak = call("GET", "/api/me/streak").json()
+assert streak["today"]["met"] == 2 and streak["current"] == 0, streak
+call("PUT", f"/api/me/intake/{today}", json={"glasses": 40})
+call("PUT", f"/api/me/activity/{today}", json={"steps": 50000})
+streak = call("GET", "/api/me/streak").json()
+assert streak["today"] == {"met": 4, "total": 6, "need": 4, "good": True} and streak["current"] == 1, streak
+me = str(login["user"]["id"])
+seen = call("GET", f"/api/groups/{group}/streak").json()
+assert seen["members"][me] == 1 and seen["scores"][me] == {"met": 4, "total": 6, "good": True}, seen
+assert call("GET", f"/api/groups/{group}").json()["scores"], "the group has no scores for the crown"
+assert call("GET", "/api/me/plan").json()["next"] is None
 call("POST", "/api/tasks/reminders", headers={"X-Task-Key": "smoke"})
 print("All checks passed")

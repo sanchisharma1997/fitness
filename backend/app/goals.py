@@ -357,6 +357,16 @@ def goal_detail(goal_id: int, day: Optional[date] = None,
     }
 
 
+def cheer_challenges(db: Session, user: User, day: date) -> None:
+    """Water and steps tick themselves off a checklist, so logging them can finish someone's challenge day."""
+    try:
+        for g in db.scalars(select(Goal).where(Goal.user_id == user.id, Goal.status == "active")).all():
+            _maybe_cheer(db, user, g, day)
+    except Exception as exc:  # a missed cheer must never break saving a log
+        db.rollback()
+        log.warning("Challenge cheer failed for user %s: %s", user.id, exc)
+
+
 @router.put("/{goal_id}/day/{day}")
 def save_day(goal_id: int, day: date, body: DayIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     g = _mine(db, user, goal_id)

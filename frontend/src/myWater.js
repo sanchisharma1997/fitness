@@ -7,6 +7,7 @@ import { bloop, unbloop, chime, cheer } from './fun'
 export const mine = reactive({
   byDay: {}, // "2026-12-19" -> { glasses, teas }
   loaded: false,
+  saved: 0, // bumps when a glass has reached the server, so streaks can be read again
   celebrate: 0, // bumps each time you hit your goal (screens can watch it)
   message: '',
 })
@@ -52,6 +53,7 @@ async function save(day) {
   const body = { ...entryFor(day) }
   try {
     await api(`/me/intake/${day}`, { method: 'PUT', body })
+    mine.saved++
   } catch (e) {
     mine.message = e.message
   } finally {

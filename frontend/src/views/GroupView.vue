@@ -47,6 +47,7 @@ onMounted(async () => {
   poll = setInterval(() => document.visibilityState === 'visible' && !isSaving() && load({ quiet: true }), 15000)
 })
 onBeforeUnmount(() => clearInterval(poll))
+watch(() => mine.saved, () => load({ quiet: true })) // my goals for the day may have moved
 watch(() => mine.celebrate, () => {
   party.value = true
   setTimeout(() => (party.value = false), 1800)
@@ -62,19 +63,28 @@ const server = computed(() => {
 })
 // My own numbers come from my live store, so my taps show instantly
 const entry = (m, d) => (m.is_me ? entryFor(d) : server.value[m.user_id + '|' + d] || { glasses: 0, teas: 0 })
+// how many of their own goals each person met (a count only: which ones stays private)
+const scores = computed(() => Object.fromEntries((data.value?.scores || []).map((s) => [s.user_id + '|' + s.day, s])))
+const scoreOf = (m, d) => scores.value[m.user_id + '|' + d]
+const daysSoFar = computed(() => days.value.filter((d) => d <= today.value))
 const group = computed(() => data.value?.group)
 const runner = computed(() => ['owner', 'captain'].includes(group.value?.my_role))
+// the crown: each day counts the same, as a share of that person's own goals
+function goalShare(m) {
+  const got = daysSoFar.value.map((d) => scoreOf(m, d)).reduce((sum, s) => sum + (s?.total ? s.met / s.total : 0), 0)
+  return daysSoFar.value.length ? (got / daysSoFar.value.length) * 100 : 0
+}
 const members = computed(() =>
   (data.value?.members || [])
     .map((m) => {
       const perDay = days.value.map((d) => entry(m, d).glasses)
       const week = perDay.reduce((a, b) => a + b, 0)
-      return { ...m, perDay, week, stars: perDay.filter((g) => g >= m.daily_target).length, pct: Math.round((week / (m.daily_target * 7)) * 100) }
+      return { ...m, perDay, week, stars: perDay.filter((g) => g >= m.daily_target).length, share: goalShare(m) }
     })
     .sort((a, b) => b.is_me - a.is_me)
 )
-const ranked = computed(() => [...members.value].sort((a, b) => b.week - a.week || b.stars - a.stars))
-const leader = computed(() => (ranked.value[0]?.week ? ranked.value[0] : null))
+const ranked = computed(() => [...members.value].sort((a, b) => b.share - a.share || b.week - a.week))
+const leader = computed(() => (ranked.value[0]?.share ? ranked.value[0] : null))
 const totals = computed(() => {
   const glasses = members.value.reduce((a, m) => a + m.week, 0)
   const goal = members.value.reduce((a, m) => a + m.daily_target * 7, 0)
@@ -261,6 +271,7 @@ function toast(text, color = 'primary') {
         </div>
         <div class="badges">
           <v-chip v-if="leader && leader.user_id === m.user_id" size="x-small" color="accent" variant="flat" prepend-icon="mdi-crown">Leader</v-chip>
+          <v-chip v-if="scoreOf(m, day)" size="x-small" variant="tonal" :color="scoreOf(m, day).met === scoreOf(m, day).total ? 'success' : undefined">{{ scoreOf(m, day).met }} of {{ scoreOf(m, day).total }} goals</v-chip>
           <v-chip v-if="m.role !== 'member'" size="x-small" variant="tonal">{{ ROLE[m.role] }}</v-chip>
         </div>
         <WaterGlass :value="entry(m, day).glasses" :target="m.daily_target" :color="m.color" :size="86" :tappable="m.is_me" class="mx-auto" @tap="sip(day, 1)" />
@@ -277,18 +288,18 @@ function toast(text, color = 'primary') {
       <v-col cols="12" md="6">
         <v-card class="chunky pa-5" elevation="0" height="100%">
           <h2 class="fun-title">Race to the crown</h2>
-          <p class="text-medium-emphasis mb-4">Most glasses by Sunday night wins the week.</p>
+          <p class="text-medium-emphasis mb-4">Whoever meets the biggest share of their own goals by Sunday night wins the week.</p>
           <TransitionGroup tag="ol" name="race" class="board">
             <li v-for="(m, i) in ranked" :key="m.user_id">
-              <v-avatar :color="i === 0 && m.week ? 'accent' : 'surface-variant'" size="36" class="fun-title">
-                <v-icon v-if="i === 0 && m.week" icon="mdi-crown" /><span v-else>{{ i + 1 }}</span>
+              <v-avatar :color="i === 0 && m.share ? 'accent' : 'surface-variant'" size="36" class="fun-title">
+                <v-icon v-if="i === 0 && m.share" icon="mdi-crown" /><span v-else>{{ i + 1 }}</span>
               </v-avatar>
               <div class="flex-1-1">
                 <div class="d-flex justify-space-between flex-wrap">
                   <b>{{ m.is_me ? 'You' : m.name }}</b>
-                  <span><b>{{ m.week }}</b> <span class="text-medium-emphasis">· {{ m.stars }} <v-icon icon="mdi-star" size="14" color="accent" /></span></span>
+                  <span><b>{{ Math.round(m.share) }}%</b> <span class="text-medium-emphasis">of goals</span></span>
                 </div>
-                <v-progress-linear :model-value="Math.min(m.pct, 100)" :color="m.color" height="12" rounded class="my-1" />
+                <v-progress-linear :model-value="m.share" :color="m.color" height="12" rounded class="my-1" />
               </div>
             </li>
           </TransitionGroup>
@@ -297,7 +308,7 @@ function toast(text, color = 'primary') {
       <v-col cols="12" md="6">
         <v-card class="chunky pa-5" elevation="0" height="100%">
           <h2 class="fun-title">The week at a glance</h2>
-          <p class="text-medium-emphasis mb-4">Gold = goal hit. Tap a day to jump to it.</p>
+          <p class="text-medium-emphasis mb-4">Glasses of water. Gold = water goal hit. Tap a day to jump to it.</p>
           <div class="scroll">
             <table class="grid">
               <thead><tr><th></th><th v-for="(d, i) in days" :key="d" :class="{ sel: d === day }">{{ DAY_NAMES[i].slice(0, 2) }}</th><th><v-icon icon="mdi-star" size="15" color="accent" /></th></tr></thead>

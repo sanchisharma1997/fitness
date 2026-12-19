@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import mailer
+from . import mailer, scores
 from .brand import APP_NAME
 from .auth import ADMIN_EMAILS, DEV_LOGIN, GOOGLE_CLIENT_ID, current_user, make_token, require_admin, verify_google_credential
 from .db import Base, engine, get_db
@@ -27,11 +27,10 @@ from .coach import router as coach_router
 from .goals import router as goals_router
 from .social import router as social_router
 from .tracking import router as tracking_router
-from .streaks import check_user_groups
 from .health import router as health_router
 from .models import (APP_ADMIN, APP_USER, CAPTAIN, MEMBER, OWNER, Activity, ChatMessage, ChatPhoto, DayReview, FoodEntry, Group, InviteLink,
                      AiUsage, ChatPresence, ChatReport, DirectChat, DirectMessage, Goal, GoalDay, HealthProfile, PhotoFlag,
-                     AlcoholLog, BodyMeasurement, HabitSettings, Intake, Invite, Membership, Plan, SleepLog, Supplement,
+                     AlcoholLog, BodyMeasurement, DayScore, HabitSettings, Intake, Invite, Membership, Plan, SleepLog, Supplement,
                      SupplementLog, User)
 from .reminders import send_due_reminders, user_today
 
@@ -67,6 +66,7 @@ app.include_router(coach_router)  # private: Claude's plans and day reviews
 app.include_router(chat_router)  # group chat (members only)
 app.include_router(goals_router)  # private: personal goals
 app.include_router(tracking_router)  # private: daily goals, sleep, vitamins, measurements
+app.include_router(scores.router)  # private: daily score, streak and shields
 app.include_router(social_router)  # coach switch, challenges, private chats
 
 COLORS = ["#1aa7ec", "#ff6b4a", "#7b61ff", "#ffb703", "#06b6a4", "#e84393", "#3d5afe", "#f77f00"]
@@ -339,6 +339,8 @@ def update_me(body: ProfileIn, user: User = Depends(current_user), db: Session =
     if user.remind_to_hour <= user.remind_from_hour:
         raise HTTPException(422, "The reminder end time needs to be after the start time")
     db.commit()
+    if "daily_target" in changes:
+        scores.logged(db, user, user_today(user))
     return user_out(user)
 
 
@@ -358,8 +360,7 @@ def set_my_intake(day: date, body: IntakeIn, user: User = Depends(current_user),
     if day < user_today(user) - timedelta(days=60):
         raise HTTPException(400, "That's too far back to change")
     out = intake_out(save_intake(db, user, day, body.glasses, body.teas))
-    if day == user_today(user):
-        check_user_groups(db, user)  # this sip may complete a group streak
+    scores.logged(db, user, day)  # this sip may complete the day, or a group streak
     return out
 
 
@@ -412,6 +413,7 @@ def group_week(group_id: int, start: Optional[date] = None,
             for m in g.memberships
         ],
         "intake": [intake_out(i) for i in rows],
+        "scores": scores.week_scores(db, [m.user for m in g.memberships], monday),
     }
 
 
@@ -642,7 +644,7 @@ def admin_remove(user_id: int, user: User = Depends(require_admin), db: Session 
             db.delete(row)
         db.delete(s)
     for table in (Intake, HealthProfile, Activity, FoodEntry, Plan, DayReview, AiUsage, PhotoFlag, ChatReport, ChatPresence,
-                  HabitSettings, SleepLog, AlcoholLog, BodyMeasurement):  # their private data goes too
+                  HabitSettings, SleepLog, AlcoholLog, BodyMeasurement, DayScore):  # their private data goes too
         for row in db.scalars(select(table).where(table.user_id == target.id)):
             db.delete(row)
     db.delete(target)

@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from .auth import current_user
 from .db import get_db
 from .models import Activity, DayReview, FoodEntry, HealthProfile, Intake, Plan, User
-from . import ai
+from . import ai, scores
 from .nutrition import bmi, claude_ready, daily_guide
 from .reminders import user_today
 
@@ -176,6 +176,7 @@ def start_due_plan(db: Session, user: User) -> None:
     if plan and plan.started_on <= user_today(user):
         _begin(db, user, plan)
         db.commit()
+        scores.logged(db, user, user_today(user))  # today is judged by the plan's goals
 
 
 def active_plan(db: Session, user: User) -> Optional[Plan]:
@@ -260,6 +261,8 @@ def choose_plan(plan_id: int, body: Optional[ChooseIn] = None,
     else:
         plan.status = "next"
     db.commit()
+    if start == today:
+        scores.logged(db, user, today)
     return _plan_out(plan)
 
 

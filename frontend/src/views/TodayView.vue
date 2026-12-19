@@ -4,6 +4,7 @@ import { api, session, setUser, ymd, addDays, mondayOf, parseYmd } from '../api'
 import { mine, loadMine, entryFor, sip } from '../myWater'
 import WaterGlass from '../components/WaterGlass.vue'
 import HabitTiles from '../components/HabitTiles.vue'
+import StreakCard from '../components/StreakCard.vue'
 import FlashCard from '../components/FlashCard.vue'
 
 const today = ref(ymd(new Date()))
@@ -13,6 +14,7 @@ const party = ref(false)
 const ready = ref(false) // the server knows which day it is for this person
 const error = ref('')
 const needsHealth = ref(false)
+const logged = ref(0) // tells the streak card to look again
 
 onMounted(async () => {
   try {
@@ -37,16 +39,6 @@ const target = computed(() => session.user?.daily_target || 10)
 const e = computed(() => entryFor(day.value))
 const week = computed(() => Array.from({ length: 7 }, (_, i) => addDays(mondayOf(today.value), i)))
 const NAMES = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-// streak: days in a row (ending today, or yesterday if today isn't done yet) at goal
-const streak = computed(() => {
-  let n = 0
-  let d = entryFor(today.value).glasses >= target.value ? today.value : addDays(today.value, -1)
-  while (entryFor(d).glasses >= target.value) {
-    n++
-    d = addDays(d, -1)
-  }
-  return n
-})
 const weekTotal = computed(() => week.value.reduce((a, d) => a + entryFor(d).glasses, 0))
 const stars = computed(() => week.value.filter((d) => entryFor(d).glasses >= target.value).length)
 const hour = new Date().getHours()
@@ -72,8 +64,7 @@ const label = computed(() =>
         {{ e.glasses >= target ? 'Goal smashed!' : e.glasses ? 'Keep it flowing' : 'Time for a glass?' }}
       </h1>
       <div class="d-flex ga-2 flex-wrap">
-        <v-chip color="white" variant="flat" prepend-icon="mdi-fire">{{ streak }} day streak</v-chip>
-        <v-chip color="accent" variant="flat" prepend-icon="mdi-star">{{ stars }} stars this week</v-chip>
+        <v-chip color="accent" variant="flat" prepend-icon="mdi-star">{{ stars }} water star{{ stars === 1 ? '' : 's' }} this week</v-chip>
         <v-chip color="secondary" variant="flat" prepend-icon="mdi-water">{{ (weekTotal * 0.25).toFixed(1) }} L this week</v-chip>
       </div>
     </v-container>
@@ -122,7 +113,9 @@ const label = computed(() =>
       </div>
     </v-card>
 
-    <HabitTiles v-if="ready" :day="day" :today="today" />
+    <StreakCard v-if="ready" :version="logged" />
+
+    <HabitTiles v-if="ready" :day="day" :today="today" @changed="logged++" />
 
     <FlashCard />
 

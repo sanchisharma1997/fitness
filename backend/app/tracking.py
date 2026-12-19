@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import nutrition
+from . import nutrition, scores
 from .auth import current_user
 from .db import get_db
 from .models import (Activity, AlcoholLog, BodyMeasurement, FoodEntry, HabitSettings, HealthProfile, Intake, SleepLog,
@@ -214,6 +214,7 @@ def save_habits(body: HabitsIn, user: User = Depends(current_user), db: Session 
     data = body.model_dump()
     data["hidden"] = ",".join(k for k in OPTIONAL_GOALS if k in body.hidden)
     _upsert(db, HabitSettings, {"user_id": user.id}, data)
+    scores.logged(db, user, user_today(user))
     return get_habits(user, db)
 
 
@@ -226,6 +227,7 @@ def save_sleep(day: date, body: SleepIn, user: User = Depends(current_user), db:
         _upsert(db, SleepLog, {"user_id": user.id, "day": day}, {"minutes": body.minutes})
     else:
         _clear(db, SleepLog, user_id=user.id, day=day)
+    scores.logged(db, user, day)
     return {"minutes": body.minutes}
 
 
@@ -276,6 +278,7 @@ def add_supplement(body: SupplementIn, user: User = Depends(current_user), db: S
     s = Supplement(user_id=user.id, started_on=user_today(user), **_clean(body))
     db.add(s)
     db.commit()
+    scores.logged(db, user, user_today(user))
     return _supplement_out(s)
 
 
@@ -285,6 +288,7 @@ def edit_supplement(sid: int, body: SupplementIn, user: User = Depends(current_u
     for k, v in _clean(body).items():
         setattr(s, k, v)
     db.commit()
+    scores.logged(db, user, user_today(user))
     return _supplement_out(s)
 
 
@@ -293,6 +297,7 @@ def stop_supplement(sid: int, user: User = Depends(current_user), db: Session = 
     s = _my_supplement(db, user, sid)
     s.ended_on = user_today(user)  # days before today keep it
     db.commit()
+    scores.logged(db, user, user_today(user))
     return {"ok": True}
 
 
@@ -306,6 +311,7 @@ def take_supplement(sid: int, day: date, body: TakenIn, user: User = Depends(cur
         _upsert(db, SupplementLog, {"supplement_id": s.id, "day": day}, {})
     else:
         _clear(db, SupplementLog, supplement_id=s.id, day=day)
+    scores.logged(db, user, day)
     return {"taken": body.taken}
 
 

@@ -487,6 +487,21 @@ class GroupStreakDay(Base):
     day: Mapped[date] = mapped_column(Date)
 
 
+class DayScore(Base):
+    """How many of their goals someone met on a day (see scores.py). Groups see only these numbers."""
+
+    __tablename__ = "day_scores"
+    __table_args__ = (UniqueConstraint("user_id", "day", name="uq_score_user_day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    met: Mapped[int] = mapped_column(Integer)
+    total: Mapped[int] = mapped_column(Integer)
+    good: Mapped[bool] = mapped_column(Boolean)
+    water_counts: Mapped[bool] = mapped_column(Boolean, default=False)  # a day from before scores: water alone is enough
+
+
 class ChatPresence(Base):
     """Who has a chat open right now (and whether they're typing). room = 'g:<group id>' or 'd:<chat id>'."""
 

@@ -9,6 +9,7 @@ import HabitSettings from './HabitSettings.vue'
 import VitaminList from './VitaminList.vue'
 
 const props = defineProps({ day: String, today: String })
+const emit = defineEmits(['changed']) // something that can count towards the streak was saved
 const data = ref(null)
 const error = ref('')
 const open = reactive({ move: false, sleep: false, vitamins: false, settings: false })
@@ -49,6 +50,7 @@ async function change(path, body) {
   try {
     await api(path, { method: 'PUT', body })
     await load()
+    emit('changed')
     if (met.value > before) chime()
     return true
   } catch (e) {
@@ -212,8 +214,8 @@ const setDrinks = (n) => change('/me/alcohol/' + props.day, { drinks: n === null
       </v-card>
     </v-dialog>
 
-    <VitaminList v-model="open.vitamins" @changed="load" />
-    <HabitSettings v-model="open.settings" @changed="load" />
+    <VitaminList v-model="open.vitamins" @changed="load(); emit('changed')" />
+    <HabitSettings v-model="open.settings" @changed="load(); emit('changed')" />
   </div>
 </template>
 

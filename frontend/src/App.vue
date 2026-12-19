@@ -56,7 +56,7 @@ watch(() => route.path, checkUnread)
       <v-btn value="/me" to="/me"><v-icon icon="mdi-account-circle" /><span>Me</span></v-btn>
     </v-bottom-navigation>
 
-    <v-snackbar :model-value="!!mine.message" :timeout="2600" color="accent" rounded="pill" location="top" @update:model-value="(v) => !v && (mine.message = '')">
+    <v-snackbar :key="mine.message" :model-value="!!mine.message" :timeout="2600" color="accent" rounded="pill" location="top" @update:model-value="(v) => !v && (mine.message = '')">
       <b>{{ mine.message }}</b>
     </v-snackbar>
   </v-app>

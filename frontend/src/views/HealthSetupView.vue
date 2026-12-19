@@ -111,7 +111,7 @@ async function save() {
   <section class="band">
     <v-container class="narrow">
       <h1 class="fun-title">{{ first ? 'Welcome! A little about you' : 'My body & habits' }}</h1>
-      <p class="mb-0"><v-icon icon="mdi-lock" size="18" /> Private: only you can see this. Your groups only ever see your water glasses.</p>
+      <p class="mb-0"><v-icon icon="mdi-lock" size="18" /> Private: only you can see this. Your groups see your water and how many goals you met, never which ones.</p>
     </v-container>
   </section>
 

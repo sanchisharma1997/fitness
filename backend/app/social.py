@@ -100,12 +100,17 @@ def leave_group_chat(group_id: int, user: User = Depends(current_user), db: Sess
 
 @router.get("/groups/{group_id}/streak")
 def group_streak_info(group_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    from .streaks import group_streak, today_status, water_streak
+    from . import scores
+    from .streaks import group_run, today_status
 
     me = _member(db, group_id, user)
     g = me.group
-    return {"group_streak": group_streak(db, g), "today": today_status(db, g),
-            "members": {str(m.user_id): water_streak(db, m.user) for m in g.memberships}}
+    run = group_run(db, g)
+    people = scores.for_group(db, [m.user for m in g.memberships])
+    return {"group_streak": run["current"], "best": run["best"], "shields": run["shields"],
+            "saved_yesterday": run["saved_yesterday"], "today": today_status(db, g),
+            "members": {str(uid): p["streak"] for uid, p in people.items()},
+            "scores": {str(uid): {k: p[k] for k in ("met", "total", "good")} for uid, p in people.items()}}
 
 
 # ---------------------------------------------------------------------------

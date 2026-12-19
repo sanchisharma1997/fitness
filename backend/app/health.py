@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import ai, nutrition
+from . import ai, nutrition, scores
 from .auth import current_user
 from .db import get_db
 from .models import Activity, FoodEntry, HealthProfile, SleepLog, User
@@ -142,6 +142,7 @@ def save_health_profile(body: HealthProfileIn, user: User = Depends(current_user
     db.commit()
     if new_weight:  # keep the weight history in step with the profile
         save_measure(db, user, "weight", user_today(user), new_weight)
+    scores.logged(db, user, user_today(user))  # their goals may have changed
     db.refresh(p)
     return profile_out(p)
 
@@ -233,6 +234,7 @@ def add_food(body: FoodIn, user: User = Depends(current_user), db: Session = Dep
     db.add(entry)
     db.commit()
     db.refresh(entry)
+    scores.logged(db, user, entry.day)
     return food_out(entry)
 
 
@@ -247,8 +249,10 @@ def _my_food(db: Session, user: User, entry_id: int) -> FoodEntry:
 def delete_food(entry_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     entry = _my_food(db, user, entry_id)
     _check_day(user, entry.day)
+    day = entry.day
     db.delete(entry)
     db.commit()
+    scores.logged(db, user, day)
     return {"ok": True}
 
 
@@ -263,4 +267,5 @@ def save_activity(day: date, body: ActivityIn, user: User = Depends(current_user
     a.workout_minutes = body.workout_minutes
     a.workout_type = body.workout_type if body.workout_type in WORKOUTS else None
     db.commit()
+    scores.logged(db, user, day)
     return activity_out(a)
