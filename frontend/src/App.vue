@@ -7,10 +7,12 @@ import { mine } from './myWater'
 import { APP_NAME } from './brand'
 import { checkPush } from './push'
 import WiggleDrop from './components/WiggleDrop.vue'
+import ZoneCheck from './components/ZoneCheck.vue'
+import { todayYmd } from './clock'
 
 const route = useRoute()
 const router = useRouter()
-const tab = computed(() => (route.path.startsWith('/groups') || route.path.startsWith('/invite') || route.path.startsWith('/messages') ? '/groups' : route.path.startsWith('/goals') ? '/goals' : route.path.startsWith('/health') || route.path.startsWith('/body') || route.path.startsWith('/plan') ? '/health' : route.path.startsWith('/me') || route.path.startsWith('/badges') || route.path.startsWith('/admin') ? '/me' : '/'))
+const tab = computed(() => (route.path.startsWith('/groups') || route.path.startsWith('/invite') || route.path.startsWith('/messages') ? '/groups' : route.path.startsWith('/goals') ? '/goals' : route.path.startsWith('/health') || route.path.startsWith('/body') || route.path.startsWith('/train') || route.path.startsWith('/plan') ? '/health' : route.path.startsWith('/me') || route.path.startsWith('/badges') || route.path.startsWith('/admin') ? '/me' : '/'))
 const showNav = computed(() => session.token && !route.path.startsWith('/login'))
 const inChat = computed(() => route.path.endsWith('/chat') || /^\/messages\/\d+/.test(route.path)) // chats use the bottom of the screen for typing
 
@@ -38,6 +40,21 @@ onBeforeUnmount(() => {
 })
 watch(() => session.token, (t) => t && checkPush().catch(() => {}), { immediate: true })
 watch(() => route.path, checkUnread)
+
+// Coming back to an app left open overnight, or changing time zone, starts the page again on the right day
+const fresh = ref(0)
+let shownDay = todayYmd()
+function newDay() {
+  if (document.visibilityState !== 'visible' || shownDay === todayYmd()) return
+  shownDay = todayYmd()
+  if (!inChat.value) fresh.value++
+}
+function zoneChanged() {
+  shownDay = todayYmd()
+  fresh.value++
+}
+onMounted(() => document.addEventListener('visibilitychange', newDay))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', newDay))
 </script>
 
 <template>
@@ -63,7 +80,8 @@ watch(() => route.path, checkUnread)
     </v-app-bar>
 
     <v-main>
-      <RouterView :key="inChat ? route.path : 'page'" />
+      <ZoneCheck v-if="showNav && !inChat" @switched="zoneChanged" />
+      <RouterView :key="inChat ? route.path : `page-${fresh}`" />
       <div v-if="!inChat" style="height: 24px"></div>
     </v-main>
 

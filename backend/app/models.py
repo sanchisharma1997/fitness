@@ -14,7 +14,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .db import Base
 
 # App-wide roles
-APP_ADMIN = "admin"  # Sanchi: can see everyone and remove access
+APP_ADMIN = "admin"  # can see everyone and remove access
 APP_USER = "user"
 
 # Roles inside one group
@@ -40,7 +40,7 @@ class User(Base):
     remind_every_hours: Mapped[int] = mapped_column(Integer, default=2)
     remind_from_hour: Mapped[int] = mapped_column(Integer, default=9)
     remind_to_hour: Mapped[int] = mapped_column(Integer, default=21)
-    timezone: Mapped[str] = mapped_column(String(64), default="Asia/Kolkata")
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC")
     last_reminded_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     fact_index: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -467,7 +467,7 @@ class GroupChallenge(Base):
 
 
 class ChallengeEvent(Base):
-    """'Sanchi finished Day 5!' is posted once per goal per day."""
+    """'Asha finished Day 5!' is posted once per goal per day."""
 
     __tablename__ = "challenge_events"
     __table_args__ = (UniqueConstraint("goal_id", "day", name="uq_challenge_event"),)
@@ -592,3 +592,56 @@ class ChatPresence(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     typing: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+# ---------------------------------------------------------------------------
+# PRIVATE training: single workouts, level, rest days and time off (see workouts.py and training.py).
+# Groups never see these rows. The minutes of each workout are also added to Activity, so daily goals,
+# challenges and badges count them like any other workout time.
+# ---------------------------------------------------------------------------
+
+
+class Workout(Base):
+    """One workout. Someone can have several on a day."""
+
+    __tablename__ = "workouts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date, index=True)
+    kind: Mapped[str] = mapped_column(String(24))  # a key from workout_library.KINDS
+    minutes: Mapped[int] = mapped_column(Integer)
+    effort: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)  # 1 (very easy) to 10 (all out)
+    detail_json: Mapped[str] = mapped_column(Text, default="{}")  # exercises, distance, intervals or a count
+    note: Mapped[str] = mapped_column(String(300), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class TrainingSettings(Base):
+    __tablename__ = "training_settings"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    level: Mapped[str] = mapped_column(String(10), default="regular")  # easy / regular / hardcore
+    favourites: Mapped[str] = mapped_column(String(600), default="")  # comma list of workout keys
+
+
+class RestDay(Base):
+    """A rest day someone planned. It counts as their movement goal, up to 2 a week."""
+
+    __tablename__ = "rest_days"
+    __table_args__ = (UniqueConstraint("user_id", "day", name="uq_rest_user_day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+
+
+class TrainingPause(Base):
+    """Time off for an injury or illness. Only the dates are kept, never the reason."""
+
+    __tablename__ = "training_pauses"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    started_on: Mapped[date] = mapped_column(Date)
+    ended_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)  # first day back

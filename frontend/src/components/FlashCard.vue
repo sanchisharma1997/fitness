@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { api } from '../api'
+import { todayYmd } from '../clock'
 
 const facts = ref([])
 const i = ref(0)
@@ -9,8 +10,8 @@ const flipped = ref(false)
 onMounted(async () => {
   try {
     facts.value = await api('/facts')
-    const d = new Date()
-    i.value = (d.getFullYear() * 366 + d.getMonth() * 31 + d.getDate()) % facts.value.length // a new card each day
+    const [y, m, d] = todayYmd().split('-').map(Number)
+    i.value = (y * 366 + (m - 1) * 31 + d) % facts.value.length // a new card each day
   } catch {
     facts.value = []
   }

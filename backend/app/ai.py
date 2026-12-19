@@ -47,7 +47,7 @@ def ready() -> bool:
 # The shared rulebook. Kept long and stable (over 512 tokens, the smallest prompt
 # Haiku 5.5 will cache) and ALWAYS sent first, unchanged, so it caches.
 # ---------------------------------------------------------------------------
-APP_RULES = f"""You are the assistant inside {APP_NAME}, a small family app for water intake, food diaries, steps, workouts, personal health goals and friendly group chats. Most people using it are Indian families of all ages, many new to fitness. Every request you get comes from the app's own code for one narrow job, described after these rules.
+APP_RULES = f"""You are the assistant inside {APP_NAME}, an app where squads of friends, family and teammates get fit together: workouts and sport training, food diaries, water, steps, sleep, personal health goals and friendly group chats. Many people using it are Indian. They are all ages, from complete beginners to people training hard for a sport. Every request you get comes from the app's own code for one narrow job, described after these rules.
 
 SCOPE
 - You only help with: drinking water, food and nutrition, meals and recipes, exercise and movement, steps, sleep, stress and healthy habits, the person's goals inside the app (for example 75 Hard, getting stronger, losing or gaining weight, getting ready for a baby, pregnancy care), and cheerful group-chat banter about those things.
@@ -97,11 +97,11 @@ def wrap(text: str) -> str:
     return f"<user_input>\n{clean}\n</user_input>"
 
 
-def spend(db: Session, user_id: int, kind: str, today: Optional[date] = None) -> None:
-    """Count one call against the person's daily limit (raises 429 when used up)."""
+def spend(db: Session, user_id: int, kind: str, today: date) -> None:
+    """Count one call against the person's daily limit (raises 429 when used up).
+    today is their own day (user_today), so limits reset at their midnight."""
     from .models import AiUsage
 
-    today = today or date.today()
     row = db.scalar(select(AiUsage).where(AiUsage.user_id == user_id, AiUsage.day == today, AiUsage.kind == kind))
     if row and row.count >= DAILY_LIMITS.get(kind, 20):
         raise HTTPException(429, "You've used this a lot today! It resets tomorrow 🌙")
@@ -169,7 +169,7 @@ PHOTO_CATEGORIES = ("food_or_drink", "workout_or_activity", "selfie_or_people", 
                     "sexual_or_nudity", "violence_or_gore", "drugs_or_hate", "other")
 
 PHOTO_JOB = (
-    "Screen ONE photo that a person wants to post in their family fitness group chat. Only food, drinks and "
+    "Screen ONE photo that a person wants to post in their squad's fitness group chat. Only food, drinks and "
     "workout or activity photos are allowed. Pick the single best category:\n"
     "- food_or_drink: a meal, snack, plate, drink, water bottle, fruit, groceries.\n"
     "- workout_or_activity: gym equipment, a walk or run route, a trail, a yoga mat, sports, a step counter "

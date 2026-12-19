@@ -3,6 +3,7 @@
 Rules for adding one:
   - Never reward weight, body measurements, alcohol, eating little, or taking tablets.
   - Totals cap what one day can add, so nobody gains by drinking or walking far too much in a day.
+  - Training badges are for trying things, coming back each week and resting. Never for how much or how heavy.
   - A badge is kept for good, even if the log that earned it is changed later.
   - Groups see only the badges a person chooses to show. Some of them hint at private logs.
 
@@ -19,7 +20,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import scores, tracking
+from . import scores, tracking, workouts
 from .auth import current_user
 from .db import get_db
 from .models import (Activity, ChatMessage, DayScore, EarnedBadge, FoodEntry, Group, GroupStreakDay, HabitSettings,
@@ -74,6 +75,15 @@ class Stats:
     @property
     def steps(self) -> int:
         return sum(min(a.steps, MOST_STEPS) for a in self.activity)
+
+    @cached_property
+    def active_weeks(self) -> int:
+        """Weeks with a workout on at least 2 days. A third or a seventh day adds nothing."""
+        days: Dict[date, int] = defaultdict(int)
+        for d in self.db.scalars(select(Activity.day).where(
+                Activity.user_id == self.user.id, Activity.workout_minutes >= 10)):
+            days[d - timedelta(days=d.weekday())] += 1
+        return sum(n >= 2 for n in days.values())
 
     @cached_property
     def aims(self) -> dict:
@@ -172,6 +182,11 @@ BADGES = [
     Badge("marathon", "👟", "Marathon feet", "Walk 55,000 steps over time, about a marathon", "Water and moving", 55000,
           lambda s: s.steps, "steps"),
     Badge("goat", "🐐", "Mountain goat", "Walk 500,000 steps over time", "Water and moving", 500000, lambda s: s.steps, "steps"),
+    Badge("mix5", "🎨", "All-rounder", "Try 5 kinds of workout", "Training", 5, lambda s: workouts.variety(s.db, s.user), "kinds"),
+    Badge("weeks8", "🧱", "Solid form", "Work out on 2 days or more in 8 different weeks", "Training", 8,
+          lambda s: s.active_weeks, "weeks"),
+    Badge("rest4", "🛌", "Rest is training", "Take 4 planned rest days", "Training", 4,
+          lambda s: workouts.real_rests(s.db, s.user, s.today), "days"),
     Badge("squad", "🤝", "Squad up", "Be in a group of 3 or more", "Together", 3, lambda s: s.biggest_group, "people"),
     Badge("plate", "📸", "Dinner is served", "Share a meal photo with a group", "Together", 1, lambda s: s.plates, "photos"),
     Badge("together7", "🎆", "Better together", "Be part of a 7-day group streak", "Together", 7, lambda s: s.group_streak, "days"),

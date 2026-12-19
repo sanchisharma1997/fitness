@@ -6,6 +6,7 @@ import { api, session, setUser, logout } from '../api'
 import InviteFriends from '../components/InviteFriends.vue'
 import NotifyCard from '../components/NotifyCard.vue'
 import { soundOn, toggleSound } from '../fun'
+import { keepZone, phoneZone, sameClock, zoneCity } from '../clock'
 
 const router = useRouter()
 const theme = useTheme()
@@ -17,13 +18,16 @@ const EVERY = [1, 2, 3, 4, 6]
 const hourLabel = (h) => (h === 0 || h === 24 ? 'Midnight' : h === 12 ? 'Noon' : h < 12 ? `${h} am` : `${h - 12} pm`)
 const fromHours = Array.from({ length: 24 }, (_, h) => ({ value: h, title: hourLabel(h) }))
 const toHours = Array.from({ length: 24 }, (_, h) => ({ value: h + 1, title: hourLabel(h + 1) }))
-let zones = []
+let known = []
 try {
-  zones = Intl.supportedValuesOf('timeZone')
-} catch {
-  zones = ['Asia/Kolkata', 'Europe/London', 'America/New_York', 'UTC']
+  known = Intl.supportedValuesOf('timeZone')
+} catch { /* an older browser: offer the phone's zone */ }
+const zones = computed(() => [...new Set([...known, phoneZone, 'UTC', form.timezone].filter(Boolean))].sort().map((z) => ({ value: z, title: z.replace(/_/g, ' ') })))
+async function saveZone(zone) {
+  if (!zone) return (form.timezone = session.user.timezone) // cleared by mistake
+  await save({ timezone: zone })
+  if (!sameClock(session.user.timezone, phoneZone)) keepZone() // chosen on purpose, so don't ask again
 }
-const phoneZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 onMounted(async () => {
   const me = await api('/me')
@@ -52,7 +56,7 @@ async function save(fields) {
 const saveReminders = () =>
   save({
     reminders_on: form.reminders_on, remind_every_hours: form.remind_every_hours,
-    remind_from_hour: form.remind_from_hour, remind_to_hour: form.remind_to_hour, timezone: form.timezone,
+    remind_from_hour: form.remind_from_hour, remind_to_hour: form.remind_to_hour,
   })
 async function testReminder() {
   try {
@@ -106,6 +110,13 @@ function bye() {
       </div>
     </v-card>
 
+    <v-card class="chunky pa-5" elevation="0">
+      <h2 class="fun-title mb-1">My time zone</h2>
+      <p class="text-medium-emphasis text-body-2 mb-4">Your day, streak and reminders follow this clock.</p>
+      <v-autocomplete id="timezone" v-model="form.timezone" :items="zones" label="Time zone" hide-details @update:model-value="saveZone" />
+      <v-btn v-if="form.timezone && !sameClock(form.timezone, phoneZone)" variant="tonal" color="secondary" size="small" class="mt-3" prepend-icon="mdi-cellphone" @click="saveZone(phoneZone)">Use my phone's: {{ zoneCity(phoneZone) }}</v-btn>
+    </v-card>
+
     <NotifyCard />
 
     <!-- reminders -->
@@ -128,8 +139,6 @@ function bye() {
             <v-select id="remind-from" v-model="form.remind_from_hour" :items="fromHours" label="From" hide-details @update:model-value="saveReminders" />
             <v-select id="remind-to" v-model="form.remind_to_hour" :items="toHours" label="Until" hide-details @update:model-value="saveReminders" />
           </div>
-          <v-autocomplete id="timezone" v-model="form.timezone" :items="zones" label="My time zone" class="mt-4" hide-details @update:model-value="saveReminders" />
-          <v-btn v-if="form.timezone !== phoneZone" variant="text" size="small" class="mt-1" @click="form.timezone = phoneZone; saveReminders()">Use my phone's ({{ phoneZone }})</v-btn>
           <v-alert type="info" variant="tonal" rounded="lg" class="mt-4" icon="mdi-email-fast-outline" density="compact">
             Up to {{ remindersPerDay }} email{{ remindersPerDay === 1 ? '' : 's' }} a day, {{ hourLabel(form.remind_from_hour) }}–{{ hourLabel(form.remind_to_hour) }}.
           </v-alert>

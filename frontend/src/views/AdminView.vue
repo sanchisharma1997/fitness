@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { APP_NAME } from '../brand'
 import { api, session } from '../api'
+import { shortDate } from '../clock'
 
 const users = ref(null)
 const q = ref('')
@@ -19,7 +20,7 @@ onMounted(load)
 const shown = computed(() =>
   (users.value || []).filter((u) => !q.value || (u.name + u.email).toLowerCase().includes(q.value.toLowerCase()))
 )
-const lastSeen = (s) => (s ? new Date(s + 'Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'never')
+const lastSeen = (s) => (s ? shortDate(new Date(s + 'Z')) : 'never')
 async function setRole(u, role) {
   try {
     await api(`/admin/users/${u.id}`, { method: 'PATCH', body: { role } })

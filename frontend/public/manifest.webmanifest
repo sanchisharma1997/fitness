@@ -1,7 +1,7 @@
 {
-  "name": "Wiggle Squad",
-  "short_name": "Wiggle Squad",
-  "description": "Healthy habits, together",
+  "name": "Fitness Squad",
+  "short_name": "Fitness Squad",
+  "description": "Get fit like a team",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

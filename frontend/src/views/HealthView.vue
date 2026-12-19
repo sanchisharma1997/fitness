@@ -3,7 +3,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, addDays, parseYmd } from '../api'
 import { chime } from '../fun'
+import { hourNow } from '../clock'
 import { shrink } from '../photo'
+import DayWorkouts from '../components/DayWorkouts.vue'
 
 const route = useRoute()
 const today = ref('')
@@ -24,10 +26,9 @@ const MEALS = [
   { v: 'snack', t: 'Snack', i: 'mdi-food-apple' },
   { v: 'dinner', t: 'Dinner', i: 'mdi-food-turkey' },
 ]
-const WORKOUT_ICONS = { walk: 'mdi-walk', run: 'mdi-run', yoga: 'mdi-meditation', gym: 'mdi-dumbbell', home: 'mdi-home', outdoor: 'mdi-pine-tree', cycle: 'mdi-bike', swim: 'mdi-swim', sport: 'mdi-badminton', dance: 'mdi-human-female-dance' }
 
 function guessMeal() {
-  const h = new Date().getHours()
+  const h = hourNow()
   return h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 19 ? 'snack' : 'dinner'
 }
 
@@ -53,8 +54,6 @@ async function loadDay() {
   data.value = d
   week.value = w.days
   steps.value = d.activity.steps || null
-  minutes.value = d.activity.workout_minutes
-  wtype.value = d.activity.workout_type
 }
 watch(day, () => loadDay().catch((e) => (error.value = e.message)))
 
@@ -222,8 +221,6 @@ const byMeal = computed(() => MEALS.map((m) => ({ ...m, foods: (data.value?.food
 
 // ---------- steps and workout ----------
 const steps = ref(null)
-const minutes = ref(0)
-const wtype = ref(null)
 const moveSaved = ref(false)
 let saveTimer = null
 
@@ -233,7 +230,7 @@ function saveMove() {
     try {
       await api('/me/activity/' + day.value, {
         method: 'PUT',
-        body: { steps: Number(steps.value) || 0, workout_minutes: minutes.value, workout_type: wtype.value },
+        body: { steps: Number(steps.value) || 0 },
       })
       moveSaved.value = true
       setTimeout(() => (moveSaved.value = false), 1500)
@@ -248,7 +245,6 @@ function addSteps(n) {
   steps.value = Math.max(0, (Number(steps.value) || 0) + n)
   saveMove()
 }
-const myMoves = computed(() => profile.value?.workout_types?.length ? profile.value.workout_types : ['walk', 'home', 'gym', 'yoga'])
 
 // ---------- week bars ----------
 const maxSteps = computed(() => Math.max(stepGoal.value, ...week.value.map((d) => d.steps)))
@@ -289,7 +285,7 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
         <div class="flex-grow-1" style="min-width: 0">
           <template v-if="myPlan.plan">
             <div class="text-caption font-weight-bold">Day {{ myPlan.day_number }} · {{ myPlan.plan.title }}</div>
-            <div class="fun-title text-h6 text-truncate">Today: {{ myPlan.today_move.activity }}{{ myPlan.today_move.minutes ? ` · ${myPlan.today_move.minutes} min` : '' }}</div>
+            <div class="fun-title text-h6 text-truncate">{{ myPlan.paused ? 'Training is paused. Rest up.' : myPlan.rest ? 'Today: your planned rest day' : `Today: ${myPlan.today_move.activity}${myPlan.today_move.minutes ? ` · ${myPlan.today_move.minutes} min` : ''}` }}</div>
           </template>
           <template v-else-if="myPlan.next">
             <div class="text-caption font-weight-bold">Starts {{ new Date(myPlan.next.started_on + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }) }}</div>
@@ -423,10 +419,20 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
       </div>
     </v-card>
 
-    <!-- steps & workout -->
+    <!-- workouts -->
+    <v-card v-if="data" class="chunky pa-5" elevation="0">
+      <div class="d-flex align-center mb-3">
+        <h2 class="fun-title mb-0">Workouts</h2>
+        <v-spacer />
+        <v-btn variant="text" append-icon="mdi-arrow-right" :to="day < today ? `/train?day=${day}` : '/train'">My training</v-btn>
+      </div>
+      <DayWorkouts :day="day" :today="today" />
+    </v-card>
+
+    <!-- steps -->
     <v-card v-if="data" class="chunky pa-5" elevation="0">
       <div class="d-flex align-center mb-1">
-        <h2 class="fun-title">Steps &amp; workout</h2>
+        <h2 class="fun-title">Steps</h2>
         <v-spacer />
         <v-fade-transition><v-chip v-if="moveSaved" color="success" size="small" prepend-icon="mdi-check">Saved</v-chip></v-fade-transition>
       </div>
@@ -437,14 +443,6 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
       </div>
       <v-progress-linear :model-value="pct(Number(steps) || 0, stepGoal)" color="primary" height="12" rounded class="mt-3" />
       <div class="text-caption text-medium-emphasis mt-1">{{ (Number(steps) || 0).toLocaleString() }} of {{ stepGoal.toLocaleString() }} steps<span v-if="(Number(steps) || 0) >= stepGoal"> 🎉 goal hit!</span></div>
-
-      <p class="font-weight-bold mt-5 mb-2">Workout</p>
-      <div class="d-flex flex-wrap ga-2 mb-2">
-        <v-chip v-for="w in myMoves" :key="w" :prepend-icon="WORKOUT_ICONS[w]" class="text-capitalize" :color="wtype === w ? 'primary' : undefined" :variant="wtype === w ? 'flat' : 'outlined'" @click="wtype = wtype === w ? null : w; saveMove()">{{ w === 'home' ? 'Indoor' : w }}</v-chip>
-      </div>
-      <p class="mb-0 text-body-2">Time: <b class="text-secondary">{{ minutes ? (minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60 ? (minutes % 60) + ' min' : ''}` : `${minutes} min`) : 'none yet' }}</b>
-        <span v-if="profile?.workout_minutes" class="text-medium-emphasis"> (plan: {{ profile.workout_minutes }} min)</span></p>
-      <v-slider v-model="minutes" :min="0" :max="180" :step="5" color="primary" hide-details @end="saveMove" />
 
       <p class="font-weight-bold mt-4 mb-2">Last 7 days</p>
       <div class="bars">

@@ -1,14 +1,15 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { api, session, setUser, ymd, addDays, mondayOf, parseYmd } from '../api'
+import { api, session, setUser, addDays, mondayOf, parseYmd } from '../api'
 import { mine, loadMine, entryFor, sip } from '../myWater'
+import { hourNow, todayYmd } from '../clock'
 import WaterGlass from '../components/WaterGlass.vue'
 import HabitTiles from '../components/HabitTiles.vue'
 import StreakCard from '../components/StreakCard.vue'
 import AddedNews from '../components/AddedNews.vue'
 import FlashCard from '../components/FlashCard.vue'
 
-const today = ref(ymd(new Date()))
+const today = ref(todayYmd())
 const day = ref(today.value)
 const groups = ref([])
 const added = ref([]) // groups a friend put me in
@@ -44,7 +45,7 @@ const week = computed(() => Array.from({ length: 7 }, (_, i) => addDays(mondayOf
 const NAMES = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 const weekTotal = computed(() => week.value.reduce((a, d) => a + entryFor(d).glasses, 0))
 const stars = computed(() => week.value.filter((d) => entryFor(d).glasses >= target.value).length)
-const hour = new Date().getHours()
+const hour = hourNow()
 const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 const PLAN = [
   { to: 1, when: 'Upon waking' }, { to: 3, when: 'Morning' }, { to: 6, when: 'Pre-lunch & afternoon' },
@@ -133,7 +134,7 @@ const label = computed(() =>
       <v-card v-if="!groups.length" class="pa-5 text-center chunky" elevation="0" to="/groups">
         <v-icon icon="mdi-account-group" size="40" color="secondary" />
         <div class="fun-title text-h6 mt-1">Start a group</div>
-        <p class="text-medium-emphasis text-body-2 mb-0">Race your family, friends or office. Every glass you log shows up in all your groups.</p>
+        <p class="text-medium-emphasis text-body-2 mb-0">Bring your friends, family, teammates or office. Every glass you log shows up in all your groups.</p>
       </v-card>
       <v-list v-else class="bg-transparent pa-0">
         <v-list-item v-for="g in groups" :key="g.id" :to="'/groups/' + g.id" class="gitem chunky mb-2" rounded="xl" :title="g.name"

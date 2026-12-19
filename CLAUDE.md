@@ -1,4 +1,4 @@
-# Wiggle Squad: rules for Claude
+# Fitness Squad: rules for Claude
 
 ## Shipping: straight to main, as few PRs as possible
 - **Every push to `main` goes live by itself.** `.github/workflows/deploy.yml` builds the app, tests it on Postgres and puts it on Google Cloud Run in a few minutes. Live site: https://fitness-410166582326.europe-west1.run.app
@@ -27,5 +27,6 @@ If you add or change a main feature, update `scripts/smoke_test.py` to cover it.
 ## Safety
 - **This repo is public.** Never commit passwords, keys, `.env` files or anyone's personal data. Live settings are in Google Cloud: if a change needs a new one, tell the person which, because the deploy does not set it.
 - Never turn on `DEV_LOGIN` on the live site.
+- **Days follow each person's own time zone.** On the server use `user_today(user)` and `local_day(user, utc)`, in the app use `frontend/src/clock.js`. Never use the server's or the phone's date for "today".
 - Health data is private to each person. Groups never see it.
 - Every Claude call goes through `backend/app/ai.py`.

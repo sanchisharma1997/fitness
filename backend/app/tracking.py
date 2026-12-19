@@ -15,16 +15,16 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import nutrition, scores
+from . import nutrition, scores, training
 from .auth import current_user
 from .db import get_db
 from .models import (Activity, AlcoholLog, BodyMeasurement, FoodEntry, HabitSettings, HealthProfile, Intake, SleepLog,
                      Supplement, SupplementLog, User)
-from .reminders import user_today
+from .reminders import local_day, user_today
 
 router = APIRouter(prefix="/api/me")
 
-ADULT = 18
+ADULT = training.ADULT
 MAX_SUPPLEMENTS = 20
 OPTIONAL_GOALS = ("protein", "fiber", "move", "sleep", "vitamins")  # water is always on
 
@@ -115,8 +115,7 @@ def _profile(db: Session, user: User) -> Optional[HealthProfile]:
     return db.scalar(select(HealthProfile).where(HealthProfile.user_id == user.id))
 
 
-def _is_adult(p: Optional[HealthProfile]) -> bool:
-    return bool(p and p.age and p.age >= ADULT)
+_is_adult = training.is_adult
 
 
 def _due(s: Supplement, day: date) -> bool:
@@ -161,8 +160,10 @@ def day_goals(db: Session, user: User, day: date) -> dict:
     if aim["protein"]:
         goals.append({"key": "protein", "value": round(protein), "target": aim["protein"], "met": protein >= aim["protein"]})
     goals.append({"key": "fiber", "value": round(fiber), "target": aim["fiber"], "met": fiber >= aim["fiber"]})
-    goals.append({"key": "move", "value": steps, "target": aim["steps"],
-                  "met": steps >= aim["steps"] or workout >= aim["workout"]})
+    rest, paused = training.is_rest(db, user, day), training.is_paused(db, user, day)
+    if not paused:  # injured or unwell: movement isn't a goal until they're back (see training.py)
+        goals.append({"key": "move", "value": steps, "target": aim["steps"],
+                      "met": rest or steps >= aim["steps"] or workout >= aim["workout"]})
     goals.append({"key": "sleep", "value": slept, "target": aim["sleep"], "met": slept >= aim["sleep"]})
     if due:
         goals.append({"key": "vitamins", "value": len(taken), "target": len(due), "met": len(taken) == len(due)})
@@ -171,7 +172,7 @@ def day_goals(db: Session, user: User, day: date) -> dict:
         "goals": goals, "met": sum(g["met"] for g in goals), "total": len(goals),
         "food": {"calories": round(kcal), "protein_g": round(protein), "fiber_g": round(fiber)},
         "activity": {"steps": steps, "workout_minutes": workout, "workout_type": act.workout_type if act else None,
-                     "workout_target": aim["workout"]},
+                     "workout_target": aim["workout"], "rest": rest, "paused": paused},
         "sleep_minutes": slept,
         "supplements": [{"id": s.id, "name": s.name, "detail": s.detail, "taken": s.id in taken} for s in due],
     }
@@ -324,7 +325,7 @@ def keep_profile_weight(db: Session, user: User) -> None:
     if not p or not p.weight_kg or db.scalar(select(BodyMeasurement.id).where(
             BodyMeasurement.user_id == user.id, BodyMeasurement.kind == "weight").limit(1)):
         return
-    day = min(p.updated_at.date(), user_today(user))
+    day = min(local_day(user, p.updated_at), user_today(user))
     _upsert(db, BodyMeasurement, {"user_id": user.id, "kind": "weight", "day": day}, {"value": p.weight_kg})
 
 

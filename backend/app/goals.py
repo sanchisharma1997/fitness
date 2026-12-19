@@ -132,9 +132,9 @@ def _days(db: Session, g: Goal, start: date, end: date) -> Dict[date, GoalDay]:
         GoalDay.goal_id == g.id, GoalDay.day >= start, GoalDay.day <= end))}
 
 
-def progress(db: Session, user: User, g: Goal) -> dict:
+def progress(db: Session, user: User, g: Goal, today: Optional[date] = None) -> dict:
     """Numbers a challenge board shows: no task names, no notes."""
-    today = user_today(user)
+    today = today or user_today(user)
     tasks = _tasks(g, _status(g, today))
     start = max(g.run_start, today - timedelta(days=89))
     rows = _days(db, g, start, today)
@@ -231,7 +231,7 @@ def _claude(system: str, content: str, schema):
 
 
 CHECKLIST_SYSTEM = (
-    "You turn a person's personal goal into a simple DAILY checklist for a family health app. "
+    "You turn a person's personal goal into a simple DAILY checklist for a squad fitness app. "
     "Give a short friendly title (max 6 words) and 4 to 7 tasks they can tick off each day: concrete, "
     "doable, safe, plain words (e.g. 'Walk 20 minutes after dinner'). Each hint is one short helpful line. "
     "Never suggest crash diets, extreme fasting or anything unsafe; for medical goals keep it to healthy "
@@ -240,7 +240,7 @@ CHECKLIST_SYSTEM = (
 )
 
 ASK_SYSTEM = (
-    "You are a warm, careful health coach in a family app, answering a private question about the person's "
+    "You are a warm, careful health coach in a squad fitness app, answering a private question about the person's "
     "personal goal. Give general, well-established guidance (WHO, NHS, ICMR, ACOG style) in plain friendly "
     "words, under 150 words, short bullets welcome, Indian food examples where useful. You are not a doctor: "
     "don't diagnose or change prescribed medicines, and suggest checking with their doctor for anything "

@@ -139,7 +139,7 @@ def _say(system: str, content, max_tokens: int = 2000) -> Optional[str]:
 
 
 STYLE = (
-    "You are Coach Splash, the cheerful mascot of a family water-and-fitness group chat, mostly Indian families. "
+    "You are Coach Splash, the cheerful mascot of a fitness squad's group chat: friends, family and teammates, many of them Indian. "
     "Write like a fun friend in a WhatsApp group: short (1-3 sentences), warm, a little cheeky, a few emojis. "
     "Teasing is kind and about the food or the effort, never about bodies, weight or how much someone eats; "
     "never shame or make anyone feel guilty; no calorie numbers. People are named like [P1]: always refer to "
@@ -224,13 +224,12 @@ def make_nudge(db: Session, group: Group) -> Optional[ChatMessage]:
         return None
     aliases = _aliases(people)
     owner = next((m.user for m in group.memberships if m.role == OWNER), people[0])
-    today = user_today(owner)
     since = datetime.utcnow() - timedelta(hours=24)
     from .models import GroupChallenge
     challenge = db.get(GroupChallenge, group.id)
     lines = []
     for i, u in enumerate(people):
-        row = db.scalar(select(Intake).where(Intake.user_id == u.id, Intake.day == today))
+        row = db.scalar(select(Intake).where(Intake.user_id == u.id, Intake.day == user_today(u)))
         photos = db.scalar(select(func.count()).select_from(ChatMessage).where(
             ChatMessage.group_id == group.id, ChatMessage.user_id == u.id, ChatMessage.kind == "photo",
             ChatMessage.created_at >= since)) or 0

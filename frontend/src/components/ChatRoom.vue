@@ -5,6 +5,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRouter } from 'vue-router'
 import { api, session } from '../api'
 import { REACTIONS, clock, dayLabel, onlyEmoji, pieces } from '../chat'
+import { dayOf } from '../clock'
 import { bloop } from '../fun'
 import { leaveRoom, typingTracker } from '../presence'
 import PeopleHere from './PeopleHere.vue'
@@ -143,7 +144,7 @@ const rows = computed(() => {
   const out = []
   let prev = null
   for (const m of messages.value) {
-    const newDay = !prev || new Date(prev.at).toDateString() !== new Date(m.at).toDateString()
+    const newDay = !prev || dayOf(new Date(prev.at)) !== dayOf(new Date(m.at))
     if (newDay) out.push({ key: 'd' + m.key, day: dayLabel(m.at) })
     const newLine = m.id && m.id === newFrom.value
     if (newLine) out.push({ key: 'new', fresh: true })

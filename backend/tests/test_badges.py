@@ -27,7 +27,7 @@ def badge(person, key):
 
 
 def test_the_list_is_sound():
-    assert len(BY_KEY) == len(BADGES) == 22 and all(len(b.key) <= 20 and b.target > 0 for b in BADGES)
+    assert len(BY_KEY) == len(BADGES) == 25 and all(len(b.key) <= 20 and b.target > 0 for b in BADGES)
     words = " ".join(f"{b.key} {b.name} {b.how}" for b in BADGES).lower()
     assert not any(w in words for w in ("weight", "kg", "lose weight", "waist", "alcohol", "calorie", "vitamin", "tablet", "bmi"))
 
@@ -37,7 +37,7 @@ def test_nothing_to_start_with_then_first_sip(new_person, today):
     assert earned(p) == set()
     p.put(f"/me/intake/{today}", {"glasses": 1, "teas": 0})
     new = p.get("/me/streak")["badges"]
-    assert [b["key"] for b in new["new"]] == ["sip"] and (new["earned"], new["total"]) == (1, 22)
+    assert [b["key"] for b in new["new"]] == ["sip"] and (new["earned"], new["total"]) == (1, 25)
     assert p.get("/me/streak")["badges"]["new"]  # still there until they've seen it
     p.post("/me/badges/seen")
     assert p.get("/me/streak")["badges"]["new"] == []

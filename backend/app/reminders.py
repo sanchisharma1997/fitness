@@ -35,6 +35,11 @@ def user_today(user: User) -> date:
     return user_now(user).date()
 
 
+def local_day(user: User, utc: datetime) -> date:
+    """The person's own calendar day for a time we stored (always UTC, without a zone)."""
+    return utc.replace(tzinfo=timezone.utc).astimezone(_zone(user.timezone)).date()
+
+
 def is_due(user: User, now_utc: datetime) -> bool:
     if not user.reminders_on:
         return False

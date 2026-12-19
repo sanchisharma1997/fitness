@@ -7,6 +7,7 @@ import { bloop, chime, unbloop } from '../fun'
 import { entryFor } from '../myWater'
 import HabitSettings from './HabitSettings.vue'
 import VitaminList from './VitaminList.vue'
+import DayWorkouts from './DayWorkouts.vue'
 
 const props = defineProps({ day: String, today: String })
 const emit = defineEmits(['changed']) // something that can count towards the streak was saved
@@ -60,17 +61,15 @@ async function change(path, body) {
 }
 
 // ---------- moving ----------
-const move = reactive({ steps: null, minutes: 0 })
+const move = reactive({ steps: null })
 function openMove() {
-  const a = data.value.activity
-  Object.assign(move, { steps: a.steps || null, minutes: a.workout_minutes })
+  move.steps = data.value.activity.steps || null
   open.move = true
 }
 async function saveMove() {
   busy.value = true
   const ok = await change('/me/activity/' + props.day, {
-    steps: Math.max(0, Math.round(Number(move.steps) || 0)), workout_minutes: move.minutes,
-    workout_type: data.value.activity.workout_type,
+    steps: Math.max(0, Math.round(Number(move.steps) || 0)),
   })
   busy.value = false
   if (ok) open.move = false
@@ -131,7 +130,7 @@ const setDrinks = (n) => change('/me/alcohol/' + props.day, { drinks: n === null
         <button type="button" class="tile" :class="{ met: goal.move?.met }" @click="openMove">
           <div class="head"><span class="emo">👟</span><b>Move</b></div>
           <div class="num">{{ data.activity.steps.toLocaleString() }}<small> steps</small></div>
-          <div class="sub">{{ data.activity.workout_minutes ? `+ ${data.activity.workout_minutes} min workout` : `of ${data.targets.steps.toLocaleString()}, or ${data.targets.workout} min` }}</div>
+          <div class="sub">{{ data.activity.workout_minutes ? `+ ${data.activity.workout_minutes} min workout` : data.activity.paused ? 'Training paused 🩹' : data.activity.rest ? 'Rest day 🛌' : `of ${data.targets.steps.toLocaleString()}, or ${data.targets.workout} min` }}</div>
         </button>
 
         <button type="button" class="tile" :class="{ met: goal.sleep?.met }" @click="openSleep">
@@ -179,17 +178,18 @@ const setDrinks = (n) => change('/me/alcohol/' + props.day, { drinks: n === null
       </div>
     </template>
 
-    <v-dialog v-model="open.move" max-width="420">
+    <v-dialog v-model="open.move" max-width="480" scrollable>
       <v-card class="pa-5">
-        <h2 class="fun-title mb-3">👟 Steps &amp; workout</h2>
+        <h2 class="fun-title mb-3">👟 Steps &amp; workouts</h2>
         <div class="d-flex ga-2 align-center">
           <v-text-field v-model="move.steps" type="number" inputmode="numeric" min="0" label="Steps" hide-details />
           <v-btn variant="tonal" height="48" @click="move.steps = (Number(move.steps) || 0) + 1000">+1k</v-btn>
+          <v-btn color="secondary" height="48" :loading="busy" :disabled="(Number(move.steps) || 0) === data.activity.steps" @click="saveMove">Save</v-btn>
         </div>
-        <p class="font-weight-bold mt-5 mb-0">Workout: <span class="text-secondary">{{ move.minutes ? `${move.minutes} min` : 'none' }}</span></p>
-        <v-slider v-model="move.minutes" :min="0" :max="180" :step="5" color="primary" hide-details aria-label="Workout minutes" />
+        <v-divider class="my-5" />
+        <DayWorkouts :day="day" :today="today" @changed="load(); emit('changed')" />
         <v-alert v-if="error" type="error" variant="tonal" density="compact" rounded="lg" class="mt-3">{{ error }}</v-alert>
-        <div class="d-flex mt-4"><v-btn variant="text" @click="open.move = false">Cancel</v-btn><v-spacer /><v-btn color="secondary" :loading="busy" @click="saveMove">Save</v-btn></div>
+        <div class="d-flex mt-4"><v-btn variant="text" to="/train">My training</v-btn><v-spacer /><v-btn variant="text" @click="open.move = false">Done</v-btn></div>
       </v-card>
     </v-dialog>
 

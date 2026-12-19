@@ -17,7 +17,7 @@ from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
-from . import badges, inbox, mailer, people, push, scores
+from . import badges, inbox, mailer, people, push, scores, workouts
 from .brand import APP_NAME
 from .auth import ADMIN_EMAILS, DEV_LOGIN, GOOGLE_CLIENT_ID, current_user, make_token, require_admin, verify_google_credential
 from .db import Base, engine, get_db
@@ -31,7 +31,7 @@ from .health import router as health_router
 from .models import (APP_ADMIN, APP_USER, CAPTAIN, MEMBER, OWNER, Activity, ChatMessage, ChatPhoto, DayReview, FoodEntry, Group, InviteLink,
                      AiUsage, ChatPresence, ChatReport, DirectChat, DirectMessage, Goal, GoalDay, HealthProfile, PhotoFlag,
                      AlcoholLog, BodyMeasurement, DayScore, EarnedBadge, Friendship, GroupArrival, HabitSettings, Intake, Invite, Membership, Plan, SleepLog, Supplement,
-                     SupplementLog, User, ChatSeat, PushDevice, Reaction)
+                     SupplementLog, User, ChatSeat, PushDevice, Reaction, RestDay, TrainingPause, TrainingSettings, Workout)
 from .reminders import send_due_reminders, user_today
 
 logging.basicConfig(level=logging.INFO)
@@ -66,6 +66,7 @@ app.include_router(coach_router)  # private: Claude's plans and day reviews
 app.include_router(chat_router)  # group chat (members only)
 app.include_router(goals_router)  # private: personal goals
 app.include_router(tracking_router)  # private: daily goals, sleep, vitamins, measurements
+app.include_router(workouts.router)  # private: workouts, level, rest days, records
 app.include_router(scores.router)  # private: daily score, streak and shields
 app.include_router(badges.router)  # private, except badges someone chooses to show
 app.include_router(people.router)  # friends, and adding them to groups
@@ -99,7 +100,18 @@ FRIENDLY = {
     "protein_goal_g": "Protein goal should be between 20 and 250 g",
     "fiber_goal_g": "Fibre goal should be between 10 and 60 g",
     "steps": "Steps should be between 0 and 150,000",
-    "workout_minutes": "Workout time should be between 0 and 24 hours",
+    "workout_minutes": "Workout time should be between 1 minute and 10 hours",
+    "effort": "Pick how hard it felt",
+    "sets": "Sets should be between 1 and 30",
+    "reps": "Reps should be between 1 and 500",
+    "kg": "Weight lifted should be between 0 and 600 kg",
+    "distance_km": "Distance should be more than 0 and up to 500 km",
+    "repeats": "Intervals can repeat 1 to 100 times",
+    "work_s": "Each interval should be 5 seconds to 1 hour",
+    "rest_s": "Rest between intervals can be up to 1 hour",
+    "count": "That number should be between 1 and 100,000",
+    "favourites": "You can star up to 20 workouts",
+    "note": "Keep the note under 300 letters",
     "workout_days": "Pick 0 to 7 days a week",
     "text": "Tell me what you ate (up to 500 letters)",
     "calories": "Calories should be between 0 and 5,000",
@@ -255,7 +267,7 @@ def intake_out(i: Intake) -> dict:
 
 # ---------- sign-in ----------
 # The app is closed to strangers. You can get in if you are:
-#   - already a user, or listed in ADMIN_EMAILS (Sanchi), or
+#   - already a user, or listed in ADMIN_EMAILS, or
 #   - invited to a group by email, or
 #   - arriving with a valid group share link / QR code, or
 #   - arriving with a friend's app invite link (/invite/...).
@@ -605,7 +617,7 @@ def join(token: str, user: User = Depends(current_user), db: Session = Depends(g
     return {"id": g.id}
 
 
-# ---------- app admin (Sanchi) ----------
+# ---------- app admin ----------
 
 @app.get("/api/admin/users")
 def admin_users(user: User = Depends(require_admin), db: Session = Depends(get_db)):
@@ -675,7 +687,7 @@ def admin_remove(user_id: int, user: User = Depends(require_admin), db: Session 
         db.delete(s)
     for table in (Intake, HealthProfile, Activity, FoodEntry, Plan, DayReview, AiUsage, PhotoFlag, ChatReport, ChatPresence,
                   HabitSettings, SleepLog, AlcoholLog, BodyMeasurement, DayScore, EarnedBadge, GroupArrival,
-                  ChatSeat, Reaction, PushDevice):  # their private data goes too
+                  ChatSeat, Reaction, PushDevice, Workout, TrainingSettings, RestDay, TrainingPause):  # their private data goes too
         for row in db.scalars(select(table).where(table.user_id == target.id)):
             db.delete(row)
     db.delete(target)

@@ -286,13 +286,14 @@ const LEVEL = ['Gentle', 'Balanced', 'Stronger']
       <v-card class="chunky pa-5 move" elevation="0">
         <div class="text-overline">Today's move</div>
         <div class="d-flex align-center ga-3">
-          <v-icon :icon="info.today_move.minutes > 15 ? 'mdi-run-fast' : 'mdi-sofa'" size="44" color="secondary" />
+          <v-icon :icon="!info.paused && !info.rest && info.today_move.minutes > 15 ? 'mdi-run-fast' : 'mdi-sofa'" size="44" color="secondary" />
           <div>
-            <div class="fun-title text-h5">{{ info.today_move.activity }}<span v-if="info.today_move.minutes" class="text-secondary"> · {{ info.today_move.minutes }} min</span></div>
-            <div class="text-body-2">{{ info.today_move.how }}</div>
+            <div v-if="info.paused || info.rest" class="fun-title text-h5">{{ info.paused ? 'Training is paused' : 'Your planned rest day' }}</div>
+            <div v-else class="fun-title text-h5">{{ info.today_move.activity }}<span v-if="info.today_move.minutes" class="text-secondary"> · {{ info.today_move.minutes }} min</span></div>
+            <div class="text-body-2">{{ info.paused ? 'Rest is the job until you feel ready.' : info.rest ? 'Enjoy it. The plan carries on tomorrow.' : info.today_move.how }}</div>
           </div>
         </div>
-        <v-btn class="mt-3" variant="tonal" to="/health" prepend-icon="mdi-pencil">Log steps & workout</v-btn>
+        <v-btn class="mt-3" variant="tonal" to="/train" prepend-icon="mdi-pencil">Log a workout</v-btn>
       </v-card>
 
       <v-card class="chunky pa-5" elevation="0">

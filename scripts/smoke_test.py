@@ -86,5 +86,20 @@ badges = {b["key"]: b for b in call("GET", "/api/me/badges").json()["badges"]}
 assert badges["spark"]["earned_on"] == today and badges["sip"]["earned_on"] and not badges["crown"]["earned_on"], badges
 call("PUT", "/api/me/badges/spark", json={"shown": True})
 assert [b["key"] for b in call("GET", f"/api/groups/{group}").json()["members"][0]["badges"]] == ["spark"]
+lift = {"name": "Back squat", "sets": 3, "reps": 5, "kg": 80}
+for body in ({"kind": "gym", "workout_minutes": 40, "effort": 7, "exercises": [lift]}, {"kind": "cricket_batting", "workout_minutes": 20, "count": 60}):
+    call("POST", "/api/me/workouts", json={"day": today, **body})
+trained = call("GET", f"/api/me/train/day/{today}").json()
+assert trained["total_minutes"] == 60 and [w["kind"] for w in trained["workouts"]] == ["gym", "cricket_batting"], trained
+call("DELETE", f"/api/me/workouts/{trained['workouts'][1]['id']}")
+assert call("GET", f"/api/me/track/{today}").json()["activity"]["workout_minutes"] == 40, "removing a workout kept its minutes"
+call("PUT", "/api/me/train/settings", json={"level": "hardcore", "favourites": ["cricket_batting"]})
+train = call("GET", "/api/me/train").json()
+assert train["level"] == "hardcore" and train["records"][0]["text"] == "80 kg × 5" and train["load"]["weeks"][-1] == 280, train
+call("PUT", f"/api/me/train/rest/{today}", json={"on": True})
+assert next(d for d in call("GET", f"/api/me/train/week/{today}").json()["days"] if d["day"] == today)["rest"]
+call("PUT", "/api/me/train/pause", json={"on": True})
+assert "move" not in {g["key"] for g in call("GET", f"/api/me/track/{today}").json()["goals"]}, "movement is still a goal while paused"
+call("PUT", "/api/me/train/pause", json={"on": False})
 call("POST", "/api/tasks/reminders", headers={"X-Task-Key": "smoke"})
 print("All checks passed")

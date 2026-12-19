@@ -21,6 +21,7 @@ from .db import get_db
 from .models import Activity, FoodEntry, HealthProfile, SleepLog, User
 from .reminders import user_today
 from .tracking import keep_profile_weight, save_measure
+from .workouts import logged_minutes
 
 router = APIRouter(prefix="/api/me")
 
@@ -72,7 +73,7 @@ class FoodIn(BaseModel):
 
 class ActivityIn(BaseModel):
     steps: int = Field(0, ge=0, le=150000)
-    workout_minutes: int = Field(0, ge=0, le=1440)
+    workout_minutes: Optional[int] = Field(None, ge=0, le=1440)  # None = leave the day's workouts alone
     workout_type: Optional[str] = Field(None, max_length=24)
 
 
@@ -190,7 +191,7 @@ def health_week(end: Optional[date] = None, user: User = Depends(current_user), 
 def count_food(body: CountIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Count only: nothing is saved until they press "Add to my day"."""
     p = _profile(db, user)
-    ai.spend(db, user.id, "food_text")
+    ai.spend(db, user.id, "food_text", user_today(user))
     result = nutrition.count(body.text.strip(), p.food_pref if p else None)
     if not result["items"]:
         raise HTTPException(400, "Hmm, I couldn't spot any food in that. Try something like \"2 rotis and a bowl of dal\".")
@@ -213,7 +214,7 @@ def count_food_photo(body: PhotoIn, user: User = Depends(current_user), db: Sess
     if body.note:
         ai.guard_text(body.note)
     p = _profile(db, user)
-    ai.spend(db, user.id, "food_photo")
+    ai.spend(db, user.id, "food_photo", user_today(user))
     result = nutrition.count_photo(body.image, body.media_type, body.note, p.food_pref if p else None)
     if result is None:
         raise HTTPException(502, "I couldn't look at that photo just now. Try again, or type what you ate.")
@@ -264,8 +265,10 @@ def save_activity(day: date, body: ActivityIn, user: User = Depends(current_user
         a = Activity(user_id=user.id, day=day)
         db.add(a)
     a.steps = body.steps
-    a.workout_minutes = body.workout_minutes
-    a.workout_type = body.workout_type if body.workout_type in WORKOUTS else None
+    if body.workout_minutes is not None:
+        # never below the workouts they logged one by one (workouts.py)
+        a.workout_minutes = max(body.workout_minutes, logged_minutes(db, user, day))
+        a.workout_type = body.workout_type if body.workout_type in WORKOUTS else None
     db.commit()
     scores.logged(db, user, day)
     return activity_out(a)

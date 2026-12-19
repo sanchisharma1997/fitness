@@ -1,9 +1,10 @@
 <script setup>
-// The mascot: a water drop who can't sit still. Used in the top bar and on the landing page.
+// The mascot: a water drop in a sports headband who can't sit still. Used in the top bar and on the landing page.
 defineProps({
   size: { type: Number, default: 60 },
   color: { type: String, default: '#1aa7ec' },
   wiggle: { type: Boolean, default: true },
+  band: { type: String, default: '#ff6b4a' },
 })
 </script>
 
@@ -12,7 +13,9 @@ defineProps({
     <g class="arm left"><path d="M15 40 Q7 36 6 27" /></g>
     <g class="arm right"><path d="M49 40 Q57 36 58 27" /></g>
     <path d="M32 4C32 4 14 27 14 40a18 18 0 0 0 36 0C50 27 32 4 32 4z" :fill="color" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" />
-    <ellipse cx="23" cy="31" rx="2.6" ry="5" fill="#fff" opacity=".55" transform="rotate(22 23 31)" />
+    <ellipse cx="28" cy="17" rx="1.8" ry="4" fill="#fff" opacity=".55" transform="rotate(26 28 17)" />
+    <path d="M46 28 L54 22 L53.5 27.5 L57 31 Z" :fill="band" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" />
+    <path d="M19 24 Q32 28.5 45 24 L47.6 30.4 Q32 35 16.4 30.4 Z" :fill="band" stroke="#fff" stroke-width="1.2" stroke-linejoin="round" />
     <g class="eyes" fill="#0b2533"><circle cx="26" cy="39" r="2.8" /><circle cx="38" cy="39" r="2.8" /></g>
     <circle cx="21" cy="44" r="2.4" fill="#ff6b4a" opacity=".55" /><circle cx="43" cy="44" r="2.4" fill="#ff6b4a" opacity=".55" />
     <path d="M27 45 Q32 51 37 45" fill="none" stroke="#0b2533" stroke-width="2.4" stroke-linecap="round" />

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
+import { todayYmd } from '../clock'
 import { chime } from '../fun'
 
 const router = useRouter()
@@ -33,7 +34,7 @@ const customTasks = ref([])
 const customTitle = ref('')
 const making = ref(false)
 const pregMode = ref('lmp')
-const today = new Date().toISOString().slice(0, 10)
+const today = todayYmd()
 
 function pick(p) {
   if (p.running) return

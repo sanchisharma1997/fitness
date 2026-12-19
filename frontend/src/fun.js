@@ -55,5 +55,5 @@ export function chime() {
   navigator.vibrate?.([30, 40, 60])
 }
 
-const CHEERS = ['Goal smashed', 'Hydration hero', 'Glass act', 'Making waves', 'Totally tidal', 'Splash-tastic', 'Happy wiggle']
+const CHEERS = ['Goal smashed', 'Hydration hero', 'Glass act', 'Making waves', 'Totally tidal', 'Splash-tastic', 'Squad goals']
 export const cheer = (name) => `${CHEERS[Math.floor(Math.random() * CHEERS.length)]}, ${name}!`

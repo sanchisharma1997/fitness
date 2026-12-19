@@ -122,7 +122,7 @@ const ROLE_COLOR = { owner: 'accent', captain: 'secondary', member: 'primary' }
       <v-card-text>
         <p class="text-medium-emphasis mb-4">You'll be the owner. You can add more people later, or share a link.</p>
         <form id="new-group" @submit.prevent="create">
-          <v-text-field id="group-name" v-model="name" label="Group name" :placeholder="kind === 'challenge' ? '75 Hard Gang' : 'The Sharma Sippers'" autofocus required maxlength="80" />
+          <v-text-field id="group-name" v-model="name" label="Group name" :placeholder="kind === 'challenge' ? '75 Hard Gang' : 'The Early Birds'" autofocus required maxlength="80" />
           <p class="text-body-2 font-weight-bold mb-2">What kind of group?</p>
           <div class="kinds mb-3">
             <button type="button" class="kindb" :class="{ on: kind === 'water' }" @click="kind = 'water'"><span>💧</span><b>Water squad</b><small>Race to the crown</small></button>

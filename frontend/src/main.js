@@ -24,6 +24,7 @@ import MessagesView from './views/MessagesView.vue'
 import DmView from './views/DmView.vue'
 import ChatView from './views/ChatView.vue'
 import BadgesView from './views/BadgesView.vue'
+import TrainView from './views/TrainView.vue'
 import './style.css'
 import { startWaves } from './waves'
 
@@ -62,6 +63,7 @@ const router = createRouter({
     { path: '/health/setup', component: HealthSetupView },
     { path: '/body', component: BodyView },
     { path: '/plan', component: PlanView },
+    { path: '/train', component: TrainView },
     { path: '/goals', component: GoalsView },
     { path: '/messages', component: MessagesView },
     { path: '/messages/:id', component: DmView, props: true },

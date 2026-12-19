@@ -2,17 +2,18 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import QRCode from 'qrcode'
-import { api, session, addDays, mondayOf, parseYmd, ymd } from '../api'
+import { api, session, addDays, mondayOf, parseYmd } from '../api'
 import { mine, loadMine, entryFor, sip, isSaving } from '../myWater'
 import WaterGlass from '../components/WaterGlass.vue'
 import { APP_NAME } from '../brand'
+import { todayYmd } from '../clock'
 import GroupExtras from '../components/GroupExtras.vue'
 import PeoplePicker from '../components/PeoplePicker.vue'
 
 const props = defineProps({ id: String })
 const router = useRouter()
 
-const today = ref(ymd(new Date()))
+const today = ref(todayYmd())
 const weekStart = ref(mondayOf(today.value))
 const day = ref(today.value)
 const data = ref(null)
@@ -41,7 +42,7 @@ onMounted(async () => {
     today.value = me.today
     weekStart.value = mondayOf(me.today)
     day.value = me.today
-  } catch { /* fall back to the phone's date */ }
+  } catch { /* fall back to the date we know */ }
   load()
   loadMine(weekStart.value)
   // other people's sips show up within ~15 seconds

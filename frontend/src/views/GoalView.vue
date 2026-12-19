@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { api } from '../api'
+import { addDays, api } from '../api'
 import { chime } from '../fun'
 
 const props = defineProps({ id: [String, Number] })
@@ -23,9 +23,7 @@ onMounted(() => load().catch((e) => (error.value = e.message)))
 const isToday = computed(() => g.value && day.value === g.value.today)
 const canBack = computed(() => g.value && day.value > g.value.started_on)
 function shift(n) {
-  const d = new Date(day.value + 'T12:00')
-  d.setDate(d.getDate() + n)
-  load(d.toISOString().slice(0, 10))
+  load(addDays(day.value, n))
 }
 const dayLabel = computed(() => {
   if (!g.value) return ''

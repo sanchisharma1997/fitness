@@ -110,7 +110,7 @@ def group_streak_info(group_id: int, user: User = Depends(current_user), db: Ses
     run = group_run(db, g)
     people = scores.for_group(db, [m.user for m in g.memberships])
     return {"group_streak": run["current"], "best": run["best"], "shields": run["shields"],
-            "saved_yesterday": run["saved_yesterday"], "today": today_status(db, g),
+            "saved_yesterday": run["saved_yesterday"], "today": today_status(db, g, user_today(user)),
             "members": {str(uid): p["streak"] for uid, p in people.items()},
             "scores": {str(uid): {k: p[k] for k in ("met", "total", "good")} for uid, p in people.items()}}
 
