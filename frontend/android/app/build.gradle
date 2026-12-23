@@ -7,13 +7,18 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// The upload key for Google Play lives outside the repo (scripts/android-make-key.ps1 makes it).
+def keyFile = file(System.getenv("FS_KEYSTORE_PROPERTIES") ?: "${System.getProperty('user.home')}/fitness-squad-keys/keystore.properties")
+def uploadKey = new Properties()
+if (keyFile.exists()) { keyFile.withInputStream { uploadKey.load(it) } }
+
 android {
     namespace = "com.fitnesssquad.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.fitnesssquad.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
+        versionCode 1 // raise by one for every upload to Google Play
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -22,8 +27,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (uploadKey.storeFile) {
+            upload {
+                storeFile file(uploadKey.storeFile)
+                storePassword uploadKey.storePassword
+                keyAlias uploadKey.keyAlias
+                keyPassword uploadKey.keyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            if (uploadKey.storeFile) { signingConfig signingConfigs.upload }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

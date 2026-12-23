@@ -5,9 +5,14 @@
 // times a day. app-shell/ only holds the page shown when the phone is offline.
 //
 // APP_SERVER=http://localhost:8080 makes a TEST build that loads a copy running on this computer (with
-// `adb reverse tcp:8080 tcp:8080`). Never upload a build made that way: scripts/android-release.sh refuses to.
+// `adb reverse tcp:8080 tcp:8080`). Never upload a build made that way: `scripts/android-build.sh release` refuses to.
+import { existsSync } from 'node:fs'
+
 const LIVE = 'https://fitness-410166582326.europe-west1.run.app'
 const test = process.env.APP_SERVER || ''
+// Notifications need Firebase's settings file (never in the repo). Without it Android's push library would crash
+// the app, so the app is told whether it's there and keeps notifications off if not (phone.js).
+const firebase = existsSync(new URL('./android/app/google-services.json', import.meta.url))
 
 export default {
   appId: 'com.fitnesssquad.app', // can never change once it's on Google Play
@@ -19,7 +24,7 @@ export default {
     errorPath: 'offline.html',
   },
   android: {
-    appendUserAgent: 'FitnessSquadApp',
+    appendUserAgent: firebase ? 'FitnessSquadApp push' : 'FitnessSquadApp',
   },
   plugins: {
     SocialLogin: {

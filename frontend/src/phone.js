@@ -11,21 +11,19 @@ export const platform = Capacitor.getPlatform() // android | ios | web
 
 // ---------- signing in ----------
 
+// A plugin must never be returned from an async function: JavaScript would take it for a promise. So the
+// helpers below return the plugin's module, and callers take the plugin out of it.
 let google = null
-async function signInPlugin(webClientId) {
-  const { SocialLogin } = await import('@capgo/capacitor-social-login')
-  if (!google) {
-    await SocialLogin.initialize({ google: { webClientId, skipAuthOnlyAuthorizationAfterSignIn: true } })
-    google = SocialLogin
-  }
-  return SocialLogin
-}
 
 // Google's own account picker on the phone. Gives the same kind of ID token the website's button does.
 export async function phoneGoogleSignIn(webClientId) {
-  const plugin = await signInPlugin(webClientId)
+  const { SocialLogin } = await import('@capgo/capacitor-social-login')
+  if (!google) {
+    await SocialLogin.initialize({ google: { webClientId, skipAuthOnlyAuthorizationAfterSignIn: true } })
+    google = { ready: true }
+  }
   try {
-    const { result } = await plugin.login({ provider: 'google', options: {} })
+    const { result } = await SocialLogin.login({ provider: 'google', options: {} })
     if (!result?.idToken) throw new Error('no token')
     return result.idToken
   } catch (e) {
@@ -35,8 +33,10 @@ export async function phoneGoogleSignIn(webClientId) {
 }
 
 async function forgetGoogle() {
+  if (!google) return
   try {
-    await google?.logout({ provider: 'google' })
+    const { SocialLogin } = await import('@capgo/capacitor-social-login')
+    await SocialLogin.logout({ provider: 'google' })
   } catch { /* not signed in there */ }
 }
 
@@ -45,13 +45,15 @@ async function forgetGoogle() {
 const TOKEN = 'fs-app-push-token' // this phone's Firebase address, to remove it when someone signs out
 const OFF = 'fs-app-push-off' // they switched notifications off in the app
 
-const pushPlugin = async () => (await import('@capacitor/push-notifications')).PushNotifications
+const pushModule = () => import('@capacitor/push-notifications')
+const pushReady = platform !== 'android' || / push\b/.test(navigator.userAgent.split('FitnessSquadApp')[1] || '') // see capacitor.config.js
+const NOT_READY = "Notifications aren't ready in this version of the app yet."
 let listening = false
 
 async function listen(router) {
-  if (listening) return
+  if (listening || !pushReady) return
   listening = true
-  const Push = await pushPlugin()
+  const { PushNotifications: Push } = await pushModule()
   await Push.addListener('registration', ({ value }) => {
     localStorage.setItem(TOKEN, value)
     if (session.token) api('/push/app', { method: 'POST', body: { token: value, platform } }).catch(() => {})
@@ -67,7 +69,8 @@ async function listen(router) {
 
 // Same states as push.js: on, off, blocked
 export async function phonePushState() {
-  const Push = await pushPlugin()
+  if (!pushReady) return 'off'
+  const { PushNotifications: Push } = await pushModule()
   const { receive } = await Push.checkPermissions()
   if (receive === 'denied') return 'blocked'
   return receive === 'granted' && localStorage.getItem(OFF) !== '1' ? 'on' : 'off'
@@ -75,7 +78,7 @@ export async function phonePushState() {
 
 function registered() {
   return new Promise((resolve, reject) => {
-    pushPlugin().then(async (Push) => {
+    pushModule().then(async ({ PushNotifications: Push }) => {
       const ok = await Push.addListener('registration', () => { ok.remove(); bad.remove(); resolve() })
       const bad = await Push.addListener('registrationError', (e) => { ok.remove(); bad.remove(); reject(new Error(e?.error || 'no token')) })
       Push.register().catch(reject)
@@ -84,7 +87,8 @@ function registered() {
 }
 
 export async function phonePushOn() {
-  const Push = await pushPlugin()
+  if (!pushReady) throw new Error(NOT_READY)
+  const { PushNotifications: Push } = await pushModule()
   let { receive } = await Push.checkPermissions()
   if (receive !== 'granted') receive = (await Push.requestPermissions()).receive
   if (receive !== 'granted') return receive === 'denied' ? 'blocked' : 'off'
@@ -92,7 +96,7 @@ export async function phonePushOn() {
   try {
     await registered()
   } catch {
-    throw new Error("Notifications aren't ready in this version of the app yet.")
+    throw new Error(NOT_READY)
   }
   return 'on'
 }
@@ -124,7 +128,7 @@ export function phoneSignedOut(token) {
 
 const HEALTH = 'fs-health-on' // they connected Health Connect in this app
 const READ = ['steps', 'workouts'] // only these; the app never writes anything
-const healthPlugin = async () => (await import('@capgo/capacitor-health')).Health
+const healthModule = () => import('@capgo/capacitor-health')
 
 // unknown | none (no Health Connect on this phone) | off | on
 export const health = reactive({ state: 'unknown', busy: false, error: '', last: null })
@@ -132,7 +136,7 @@ export const health = reactive({ state: 'unknown', busy: false, error: '', last:
 export async function checkHealth() {
   if (!inApp) return (health.state = 'none')
   try {
-    const Health = await healthPlugin()
+    const { Health } = await healthModule()
     const { available } = await Health.isAvailable()
     if (!available) return (health.state = 'none')
     const { readAuthorized = [] } = await Health.checkAuthorization({ read: READ })
@@ -147,7 +151,7 @@ export async function connectHealth() {
   health.error = ''
   health.busy = true
   try {
-    const Health = await healthPlugin()
+    const { Health } = await healthModule()
     const { readAuthorized = [] } = await Health.requestAuthorization({ read: READ })
     if (!readAuthorized.length) {
       health.error = 'Nothing was shared. You can allow steps and exercise any time.'
@@ -171,7 +175,8 @@ export function disconnectHealth() {
 
 export async function openHealthSettings() {
   try {
-    await (await healthPlugin()).openHealthConnectSettings()
+    const { Health } = await healthModule()
+    await Health.openHealthConnectSettings()
   } catch { /* nothing to open */ }
 }
 
@@ -191,7 +196,7 @@ export function syncHealth() {
     health.busy = true
     health.error = ''
     try {
-      const Health = await healthPlugin()
+      const { Health } = await healthModule()
       const startDate = weekAgoMidnight().toISOString()
       const endDate = new Date().toISOString()
       const { samples } = await Health.queryAggregated({ dataType: 'steps', startDate, endDate, bucket: 'hour', aggregation: 'sum' })
