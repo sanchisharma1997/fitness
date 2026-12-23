@@ -29,5 +29,8 @@ if [ "$kind" = release ]; then
   echo "Upload this to Google Play: $web/android/app/build/outputs/bundle/release/app-release.aab"
 else
   ./gradlew -q assembleDebug
+  if [ "$kind" = test ]; then  # a test build lets the app use plain http: put the project back the way it's committed
+    MSYS_NO_PATHCONV=1 docker run --rm -v "$(cd "$web" && pwd -W):/web" -w /web node:24-alpine sh -c "npx cap sync android >/dev/null"
+  fi
   echo "Install with: adb install -r $web/android/app/build/outputs/apk/debug/app-debug.apk"
 fi
