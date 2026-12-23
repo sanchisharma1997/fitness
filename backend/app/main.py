@@ -116,6 +116,7 @@ FRIENDLY = {
     "note": "Keep the note under 300 letters",
     "title": "Give it a name of up to 60 letters",
     "answer": "Say in, maybe or out",
+    "sport": "Name the sport in 2 to 40 letters, without links or symbols",
     "workout_days": "Pick 0 to 7 days a week",
     "text": "Tell me what you ate (up to 500 letters)",
     "calories": "Calories should be between 0 and 5,000",
@@ -142,6 +143,8 @@ def friendly_validation(_req: Request, exc: RequestValidationError):
 def create_tables() -> None:
     Base.metadata.create_all(engine)
     _add_column("direct_messages", "reply_to", "INTEGER")
+    _add_column("group_matches", "sport", "VARCHAR(40)")
+    _add_column("big_days", "sport", "VARCHAR(40)")
 
 
 def _add_column(table: str, column: str, kind: str) -> None:

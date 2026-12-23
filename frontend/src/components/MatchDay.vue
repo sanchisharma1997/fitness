@@ -83,17 +83,17 @@ async function remove() {
     </v-card>
     <v-card v-if="data.can_run && !data.matches.length" class="chunky pa-5" elevation="0">
       <div class="d-flex align-center ga-3">
-        <span class="emoji" aria-hidden="true">🏏</span>
+        <span class="emoji" aria-hidden="true">🏆</span>
         <div>
           <h2 class="fun-title">What's the squad training for?</h2>
-          <p class="text-body-2 mb-3">Set your next match, race or event. Everyone gets a countdown and says if they're in.</p>
+          <p class="text-body-2 mb-3">Set your next match, race or event, in any sport. Everyone gets a countdown and says if they're in.</p>
           <v-btn color="secondary" variant="flat" prepend-icon="mdi-calendar-star" @click="open(null)">Set a match</v-btn>
         </div>
       </div>
     </v-card>
     <v-btn v-else-if="data.can_run && data.can_add" variant="text" prepend-icon="mdi-plus" class="justify-self-start" @click="open(null)">Add another match or event</v-btn>
 
-    <MatchForm v-model="form" :options="data" :value="editing" :busy="busy" :error="formError" @save="save" />
+    <MatchForm v-model="form" :options="data" :value="editing" :usual="data.last_sport" :busy="busy" :error="formError" @save="save" />
     <v-dialog :model-value="!!removing" max-width="400" @update:model-value="removing = null">
       <v-card v-if="removing" class="pa-5">
         <h2 class="fun-title mb-2">Call off {{ removing.title }}?</h2>

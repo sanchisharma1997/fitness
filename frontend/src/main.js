@@ -44,6 +44,7 @@ const vuetify = createVuetify({
     VTextField: { variant: 'outlined', rounded: 'lg', density: 'comfortable' },
     VSelect: { variant: 'outlined', rounded: 'lg', density: 'comfortable' },
     VAutocomplete: { variant: 'outlined', rounded: 'lg', density: 'comfortable' },
+    VCombobox: { variant: 'outlined', rounded: 'lg', density: 'comfortable' },
     VTextarea: { variant: 'outlined', rounded: 'lg' },
   },
 })

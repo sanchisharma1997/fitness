@@ -59,11 +59,11 @@ assert call("GET", "/api/dm/unread", headers=theirs).json()["unread"] == 2, "unr
 assert len(call("GET", "/api/push").json()["key"]) == 87, "notifications have no key"
 assert "showNotification" in call("GET", "/sw.js").text, "the notification script is missing"
 soon = (datetime.now(timezone.utc).date() + timedelta(days=9)).isoformat()
-final = {"title": "Final", "kind": "cricket", "focus": "speed", "day": soon}
+final = {"title": "Final", "sport": "Kho kho", "focus": "agility", "day": soon}
 match = call("POST", f"/api/groups/{group}/matches", json={**final, "note": "Meet at 7"}).json()["matches"][0]
-assert match["days_left"] == 9, match
+assert match["days_left"] == 9 and match["kind_name"] == "Kho kho", match
 call("PUT", f"/api/groups/{group}/matches/{match['id']}/answer", json={"answer": "in"}, headers=theirs)
-call("PUT", "/api/me/big-day", json={**final, "title": "My race", "kind": "run"}, headers=theirs)
+call("PUT", "/api/me/big-day", json={**final, "title": "My race", "sport": "running race"}, headers=theirs)
 people = call("GET", f"/api/groups/{group}/matches").json()["matches"][0]["people"]
 assert {p["id"]: p["answer"] for p in people} == {login["user"]["id"]: None, friend["user"]["id"]: "in"}, people
 assert call("GET", "/api/me/matches").json()["big_day"] is None, "someone else's big day showed up"

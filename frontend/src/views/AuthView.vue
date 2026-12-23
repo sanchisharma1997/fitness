@@ -16,7 +16,7 @@ const dev = ref({ email: '', name: '' })
 const [, linkKind, joinToken = null] = String(route.query.next || '').match(/^\/(join|invite)\/([\w-]+)/) || []
 const SQUAD = ['#ffb703', '#06b6a4', '#ffffff', '#e84393', '#7b61ff'] // the line-up, captain in the middle
 const HABITS = [
-  { e: '🏋️', title: 'Train', text: '70 workouts, from gym and running to cricket nets and yoga. Go easy, regular or hardcore.' },
+  { e: '🏋️', title: 'Train', text: '70 workouts, from gym and running to cricket nets, team sports and yoga. Go easy, regular or hardcore.' },
   { e: '🥗', title: 'Fuel', text: 'Tap a glass when you drink. Type, say or snap what you ate, and the protein and fibre get counted.' },
   { e: '🛌', title: 'Recover', text: 'Log your sleep and plan rest days. They count too, because that is when you get stronger.' },
   { e: '👑', title: 'Win together', text: 'Keep the squad streak alive, take on a challenge like 75 Hard, and race for the weekly crown.' },

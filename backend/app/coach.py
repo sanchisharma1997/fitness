@@ -219,7 +219,7 @@ def todays_move(db: Session, user: User) -> Optional[str]:
         return "Rest day"
     event = matches.next_for(db, user, today)
     if event and event[1] == 0:
-        return f"{matches.KINDS[event[0].kind][1]} today. Warm up well and enjoy it"
+        return f"{matches.name_of(event[0])} today. Warm up well and enjoy it"
     w = json.loads(plan.data_json)["week"][today.weekday()]
     return w["activity"] + (f", {w['minutes']} min" if w["minutes"] else "")
 

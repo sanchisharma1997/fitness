@@ -661,6 +661,7 @@ class GroupMatch(Base):
     group_id: Mapped[int] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(60))
     kind: Mapped[str] = mapped_column(String(12))  # a key from matches.KINDS
+    sport: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)  # added later: see create_tables() in main.py
     focus: Mapped[str] = mapped_column(String(12))  # a key from matches.FOCUS
     day: Mapped[date] = mapped_column(Date)
     note: Mapped[str] = mapped_column(String(300), default="")  # when and where to meet
@@ -687,5 +688,6 @@ class BigDay(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
     title: Mapped[str] = mapped_column(String(60))
     kind: Mapped[str] = mapped_column(String(12))
+    sport: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)  # added later: see create_tables() in main.py
     focus: Mapped[str] = mapped_column(String(12))
     day: Mapped[date] = mapped_column(Date)
