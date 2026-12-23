@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Fitness Squad</string>
+    <string name="title_activity_main">Fitness Squad</string>
+    <string name="package_name">com.fitnesssquad.app</string>
+    <string name="custom_url_scheme">com.fitnesssquad.app</string>
+    <!-- Shown by Health Connect when someone asks why the app wants their steps and workouts -->
+    <string name="health_connect_privacy_policy_url">https://fitness-410166582326.europe-west1.run.app/privacy</string>
+    <string name="default_notification_channel_name">Messages and reminders</string>
+</resources>

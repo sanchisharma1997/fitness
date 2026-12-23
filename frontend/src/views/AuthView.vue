@@ -5,6 +5,7 @@ import { api, saveSession } from '../api'
 import { APP_NAME } from '../brand'
 import { phoneZone } from '../clock'
 import WiggleDrop from '../components/WiggleDrop.vue'
+import { inApp, phoneGoogleSignIn } from '../phone'
 
 const route = useRoute()
 const router = useRouter()
@@ -52,10 +53,21 @@ function loadGoogle() {
   })
 }
 
+// In the phone app Google doesn't allow its web button, so the phone's own account picker is used instead.
+async function phoneSignIn() {
+  error.value = ''
+  try {
+    const credential = await phoneGoogleSignIn(cfg.value.google_client_id)
+    if (credential) await finish('/auth/google', { credential })
+  } catch (e) {
+    error.value = e.message
+  }
+}
+
 onMounted(async () => {
   try {
     cfg.value = await api('/config')
-    if (cfg.value.google_client_id) {
+    if (cfg.value.google_client_id && !inApp) {
       await loadGoogle()
       google.accounts.id.initialize({
         client_id: cfg.value.google_client_id,
@@ -108,7 +120,8 @@ onMounted(async () => {
         </p>
 
         <div class="d-flex justify-center" style="min-height: 44px">
-          <div ref="gbtn" class="gbtn"></div>
+          <v-btn v-if="inApp && cfg?.google_client_id" color="primary" size="large" prepend-icon="mdi-google" :loading="busy" @click="phoneSignIn">Continue with Google</v-btn>
+          <div v-else ref="gbtn" class="gbtn"></div>
           <v-progress-circular v-if="cfg?.google_client_id === undefined && !error" indeterminate color="primary" />
         </div>
         <v-alert v-if="cfg && !cfg.google_client_id" type="info" variant="tonal" class="mt-1" rounded="lg" density="compact" icon="mdi-google">

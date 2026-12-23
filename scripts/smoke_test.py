@@ -110,5 +110,16 @@ assert next(d for d in call("GET", f"/api/me/train/week/{today}").json()["days"]
 call("PUT", "/api/me/train/pause", json={"on": True})
 assert "move" not in {g["key"] for g in call("GET", f"/api/me/track/{today}").json()["goals"]}, "movement is still a goal while paused"
 call("PUT", "/api/me/train/pause", json={"on": False})
+# The Android app: a phone for notifications, steps and a workout from Health Connect, deleting an account
+call("POST", "/api/push/app", json={"token": "smoke-test-phone-token-0123456789"})
+hour = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+synced = call("POST", "/api/me/health-sync", json={
+    "hours": [{"start": hour.isoformat(), "steps": 1200}],
+    "workouts": [{"id": "smoke-1", "type": "yoga", "start": (hour - timedelta(hours=1)).isoformat(), "end": hour.isoformat()}],
+}).json()
+assert [w["kind"] for w in synced["workouts"]] == ["yoga"], synced
+assert call("GET", f"/api/me/track/{today}").json()["activity"]["steps"] == 50000, "synced steps were added to typed ones"
 call("POST", "/api/tasks/reminders", headers={"X-Task-Key": "smoke"})
+call("DELETE", "/api/me", json={"confirm": "delete"}, headers=theirs)
+assert http.get(BASE + "/api/me", headers=theirs, timeout=20).status_code == 401, "a deleted account can still sign in"
 print("All checks passed")

@@ -5,7 +5,10 @@ import { useTheme } from 'vuetify'
 import { api, session, setUser, logout } from '../api'
 import InviteFriends from '../components/InviteFriends.vue'
 import NotifyCard from '../components/NotifyCard.vue'
+import PhoneHealthCard from '../components/PhoneHealthCard.vue'
+import { inApp } from '../phone'
 import { soundOn, toggleSound } from '../fun'
+import { push } from '../push'
 import { keepZone, phoneZone, sameClock, zoneCity } from '../clock'
 
 const router = useRouter()
@@ -61,7 +64,7 @@ const saveReminders = () =>
 async function testReminder() {
   try {
     const r = await api('/me/test-reminder', { method: 'POST' })
-    toast(r.sent ? `Sent! Check ${form.email}` : "Couldn't send email right now", r.sent ? 'success' : 'warning')
+    toast(r.sent ? (r.phone ? 'Sent to your phone!' : `Sent! Check ${form.email}`) : "Couldn't send one right now", r.sent ? 'success' : 'warning')
   } catch (e) {
     toast(e.message, 'error')
   }
@@ -119,6 +122,8 @@ function bye() {
 
     <NotifyCard />
 
+    <PhoneHealthCard v-if="inApp" />
+
     <!-- reminders -->
     <v-card class="chunky pa-5" elevation="0">
       <div class="d-flex align-center">
@@ -127,7 +132,8 @@ function bye() {
         <v-switch id="reminders-on" v-model="form.reminders_on" color="secondary" inset hide-details aria-label="Turn email reminders on or off" @update:model-value="saveReminders" />
       </div>
       <p class="text-medium-emphasis text-body-2">
-        We'll email you a nudge with a water-fact flashcard. They stop for the day once you hit your goal.
+        <template v-if="inApp && push.state === 'on'">We'll send a notification to this phone with a water fact. They stop for the day once you hit your goal.</template>
+        <template v-else>We'll email you a nudge with a water-fact flashcard. They stop for the day once you hit your goal.</template>
       </p>
       <v-expand-transition>
         <div v-if="form.reminders_on">
@@ -163,6 +169,7 @@ function bye() {
         <v-list-item v-if="session.user?.role === 'admin'" to="/admin" prepend-icon="mdi-crown-outline" title="Admin: everyone using the app" append-icon="mdi-chevron-right" />
         <v-list-item to="/privacy" prepend-icon="mdi-shield-lock-outline" title="Privacy" append-icon="mdi-chevron-right" />
         <v-list-item prepend-icon="mdi-logout" title="Sign out" @click="bye" />
+        <v-list-item to="/delete-account" prepend-icon="mdi-account-remove-outline" title="Delete my account" subtitle="Remove everything you've logged" append-icon="mdi-chevron-right" />
       </v-list>
     </v-card>
   </v-container>

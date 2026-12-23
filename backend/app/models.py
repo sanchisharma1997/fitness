@@ -691,3 +691,37 @@ class BigDay(Base):
     sport: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)  # added later: see create_tables() in main.py
     focus: Mapped[str] = mapped_column(String(12))
     day: Mapped[date] = mapped_column(Date)
+
+
+# ---------------------------------------------------------------------------
+# The phone app (Android now, iPhone later). See phone.py and health_sync.py.
+# ---------------------------------------------------------------------------
+
+
+class AppDevice(Base):
+    """A phone with the app where someone turned notifications on. Web browsers stay in push_devices."""
+
+    __tablename__ = "app_devices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    token: Mapped[str] = mapped_column(String(600))  # Firebase Cloud Messaging registration token
+    platform: Mapped[str] = mapped_column(String(10), default="android")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class SyncedWorkout(Base):
+    """PRIVATE: a workout that came from the phone's health app (Health Connect), so it's only ever added once.
+
+    workout_id is a plain number on purpose: when someone deletes the workout this row stays, so it never comes back.
+    """
+
+    __tablename__ = "synced_workouts"
+    __table_args__ = (UniqueConstraint("user_id", "source_hash", name="uq_synced_workout"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source_hash: Mapped[str] = mapped_column(String(64))
+    workout_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    day: Mapped[date] = mapped_column(Date)

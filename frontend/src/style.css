@@ -68,3 +68,6 @@ h2.fun-title { font-size: clamp(24px, 3.4vw, 30px); margin: 0 0 4px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* The Android app draws behind the phone's status bar: keep the top bar clear of it (phone.js adds .in-app) */
+.in-app .v-app-bar { padding-top: env(safe-area-inset-top); height: auto !important; }

@@ -23,7 +23,9 @@ export function setUser(user) {
 }
 
 export function logout() {
-  forgetDevice(session.token)
+  const token = session.token
+  forgetDevice(token)
+  if (window.Capacitor?.isNativePlatform()) import('./phone').then((p) => p.phoneSignedOut(token)) // the phone app
   sessionStorage.clear() // unsent messages
   session.token = null
   session.user = null

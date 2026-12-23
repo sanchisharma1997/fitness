@@ -9,6 +9,8 @@ import StreakCard from '../components/StreakCard.vue'
 import NextUp from '../components/NextUp.vue'
 import AddedNews from '../components/AddedNews.vue'
 import FlashCard from '../components/FlashCard.vue'
+import PhoneHealthCard from '../components/PhoneHealthCard.vue'
+import { inApp } from '../phone'
 
 const today = ref(todayYmd())
 const day = ref(today.value)
@@ -78,6 +80,7 @@ const label = computed(() =>
   <v-container class="lift narrow d-grid">
     <v-alert v-if="error" type="error" variant="tonal" rounded="lg">{{ error }}</v-alert>
     <AddedNews :news="added" @left="(id) => (groups = groups.filter((g) => g.id !== id))" />
+    <PhoneHealthCard v-if="inApp" gentle />
 
     <!-- my glass -->
     <v-card class="chunky pa-5 text-center hero-card" :class="{ party }" elevation="0" :style="{ '--c': session.user?.color || '#1aa7ec' }">

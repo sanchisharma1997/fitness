@@ -53,8 +53,16 @@ function zoneChanged() {
   shownDay = todayYmd()
   fresh.value++
 }
-onMounted(() => document.addEventListener('visibilitychange', newDay))
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', newDay))
+// The phone app brought new steps or workouts from Health Connect (phone.js): show them
+const synced = () => ['/', '/health', '/train'].includes(route.path) && fresh.value++
+onMounted(() => {
+  document.addEventListener('visibilitychange', newDay)
+  window.addEventListener('health-synced', synced)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', newDay)
+  window.removeEventListener('health-synced', synced)
+})
 </script>
 
 <template>

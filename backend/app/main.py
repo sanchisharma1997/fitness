@@ -17,7 +17,7 @@ from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
-from . import badges, inbox, mailer, matches, people, push, scores, workouts
+from . import badges, health_sync, inbox, mailer, matches, people, phone, push, scores, workouts
 from .brand import APP_NAME
 from .auth import ADMIN_EMAILS, DEV_LOGIN, GOOGLE_CLIENT_ID, current_user, make_token, require_admin, verify_google_credential
 from .db import Base, engine, get_db
@@ -32,7 +32,7 @@ from .models import (APP_ADMIN, APP_USER, CAPTAIN, MEMBER, OWNER, Activity, Chat
                      AiUsage, ChatPresence, ChatReport, DirectChat, DirectMessage, Goal, GoalDay, HealthProfile, PhotoFlag,
                      AlcoholLog, BodyMeasurement, DayScore, EarnedBadge, Friendship, GroupArrival, HabitSettings, Intake, Invite, Membership, Plan, SleepLog, Supplement,
                      SupplementLog, User, ChatSeat, PushDevice, Reaction, RestDay, TrainingPause, TrainingSettings, Workout,
-                     BigDay, MatchAnswer)
+                     BigDay, MatchAnswer, AppDevice, SyncedWorkout)
 from .reminders import send_due_reminders, user_today
 
 logging.basicConfig(level=logging.INFO)
@@ -74,6 +74,8 @@ app.include_router(badges.router)  # private, except badges someone chooses to s
 app.include_router(people.router)  # friends, and adding them to groups
 app.include_router(inbox.router)  # all my chats in one list
 app.include_router(push.router)  # notifications
+app.include_router(phone.router)  # notifications in the phone app
+app.include_router(health_sync.router)  # private: steps and workouts from the phone's health app
 app.include_router(social_router)  # coach switch, challenges, private chats
 
 COLORS = ["#1aa7ec", "#ff6b4a", "#7b61ff", "#ffb703", "#06b6a4", "#e84393", "#3d5afe", "#f77f00"]
@@ -412,9 +414,10 @@ def test_reminder(user: User = Depends(current_user), db: Session = Depends(get_
     user.fact_index += 1
     db.commit()
     from .coach import todays_move
-    sent = mailer.send_reminder(user.email, user.name, today.glasses if today else 0, user.daily_target, fact,
-                                todays_move(db, user))
-    return {"sent": sent}
+    from .reminders import _remind
+    to_phone = phone.has_device(db, user.id)  # people with the app get it there instead of an email
+    sent = _remind(db, user, today.glasses if today else 0, fact, todays_move(db, user))
+    return {"sent": sent, "phone": to_phone}
 
 
 @app.get("/api/facts")
@@ -660,6 +663,25 @@ def admin_remove(user_id: int, user: User = Depends(require_admin), db: Session 
         return {"ok": True}
     if target.email in ADMIN_EMAILS or target.id == user.id:
         raise HTTPException(400, "The main admin can't be removed")
+    remove_person(db, target)
+    return {"ok": True}
+
+
+class DeleteMeIn(BaseModel):
+    confirm: str = Field(..., max_length=20)
+
+
+@app.delete("/api/me")
+def delete_me(body: DeleteMeIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Anyone can delete their own account and everything they logged (Google Play asks for this too)."""
+    if body.confirm.strip().lower() != "delete":
+        raise HTTPException(400, 'Type "delete" to confirm')
+    remove_person(db, user)
+    return {"ok": True}
+
+
+def remove_person(db: Session, target: User) -> None:
+    """Remove someone and everything that's theirs. Groups they own pass to a captain or another member."""
     own_link = db.get(InviteLink, target.id)
     if own_link:
         db.delete(own_link)
@@ -696,12 +718,12 @@ def admin_remove(user_id: int, user: User = Depends(require_admin), db: Session 
         db.delete(s)
     for table in (Intake, HealthProfile, Activity, FoodEntry, Plan, DayReview, AiUsage, PhotoFlag, ChatReport, ChatPresence,
                   HabitSettings, SleepLog, AlcoholLog, BodyMeasurement, DayScore, EarnedBadge, GroupArrival,
-                  ChatSeat, Reaction, PushDevice, Workout, TrainingSettings, RestDay, TrainingPause, MatchAnswer, BigDay):  # their private data goes too
+                  ChatSeat, Reaction, PushDevice, Workout, TrainingSettings, RestDay, TrainingPause, MatchAnswer, BigDay,
+                  AppDevice, SyncedWorkout):  # their private data goes too
         for row in db.scalars(select(table).where(table.user_id == target.id)):
             db.delete(row)
     db.delete(target)
     db.commit()
-    return {"ok": True}
 
 
 # ---------- reminder timer ----------

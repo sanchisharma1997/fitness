@@ -1,8 +1,9 @@
 // Notifications on this phone or computer.
 import { reactive } from 'vue'
 import { api, session } from './api'
+import { inApp, phonePushOff, phonePushOn, phonePushState } from './phone'
 
-const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+const can = inApp || 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 // off | on | blocked (they said no in the browser) | install (iPhones need the app on the Home Screen) | none (not possible here)
@@ -18,6 +19,7 @@ const save = (sub) => {
 // When the app starts: is it on here? If so, tell the server again in case it forgot this device.
 export async function checkPush() {
   if (!can || !session.token) return
+  if (inApp) return (push.state = await phonePushState()) === 'on' && phonePushOn().catch(() => {}) // the phone app: Firebase
   if (Notification.permission === 'denied') return (push.state = 'blocked')
   const sub = await current().catch(() => null)
   push.state = sub ? 'on' : 'off'
@@ -28,6 +30,7 @@ export async function turnOn() {
   push.busy = true
   push.error = ''
   try {
+    if (inApp) return (push.state = await phonePushOn())
     const answer = await Notification.requestPermission()
     if (answer !== 'granted') return (push.state = answer === 'denied' ? 'blocked' : 'off')
     await navigator.serviceWorker.register('/sw.js')
@@ -51,6 +54,7 @@ export async function turnOff() {
   push.busy = true
   push.error = ''
   try {
+    if (inApp) return (push.state = await phonePushOff())
     const sub = await current()
     if (sub) {
       await api('/push', { method: 'DELETE', body: { endpoint: sub.endpoint } })

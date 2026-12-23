@@ -1,4 +1,4 @@
-"""Deciding who gets a reminder email right now.
+"""Deciding who gets a reminder right now: a notification on their phone if they have the app, otherwise an email.
 
 A person gets one when ALL of these are true:
   - they turned reminders on,
@@ -53,6 +53,17 @@ def is_due(user: User, now_utc: datetime) -> bool:
     return True
 
 
+def _remind(db: Session, user: User, glasses: int, fact: dict, move) -> bool:
+    """People with the phone app get a notification there instead of an email."""
+    from . import phone
+    if phone.has_device(db, user.id):
+        left = user.daily_target - glasses
+        text = f"You're at {glasses} of {user.daily_target} glasses, {left} to go. {fact['q']}"
+        if phone.notify_one(db, user.id, "Time for some water 💧", text[:160], "/", "reminder"):
+            return True
+    return mailer.send_reminder(user.email, user.name, glasses, user.daily_target, fact, move)
+
+
 def send_due_reminders(db: Session) -> int:
     now = datetime.now(timezone.utc)
     sent = 0
@@ -66,7 +77,7 @@ def send_due_reminders(db: Session) -> int:
         if glasses >= user.daily_target:
             continue
         fact = fact_for(user.fact_index)
-        if mailer.send_reminder(user.email, user.name, glasses, user.daily_target, fact, move):
+        if _remind(db, user, glasses, fact, move):
             sent += 1
         # Move the clock on even if sending failed, so we never spam on retries
         user.last_reminded_at = now.replace(tzinfo=None)

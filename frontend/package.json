@@ -6,16 +6,24 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "app:sync": "cap sync android"
   },
   "dependencies": {
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/push-notifications": "9.0.3",
+    "@capgo/capacitor-health": "9.0.1",
+    "@capgo/capacitor-social-login": "9.0.3",
     "@mdi/font": "^7.4.47",
+    "qrcode": "^1.5.4",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0",
-    "vuetify": "^3.7.6",
-    "qrcode": "^1.5.4"
+    "vuetify": "^3.7.6"
   },
   "devDependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/cli": "9.2.1",
     "@vitejs/plugin-vue": "^5.2.1",
     "vite": "^6.0.5",
     "vite-plugin-vuetify": "^2.0.4"

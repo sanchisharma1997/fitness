@@ -10,6 +10,7 @@ import TodayView from './views/TodayView.vue'
 import GroupsView from './views/GroupsView.vue'
 import GroupView from './views/GroupView.vue'
 import PrivacyView from './views/PrivacyView.vue'
+import DeleteAccountView from './views/DeleteAccountView.vue'
 import InviteView from './views/InviteView.vue'
 import JoinView from './views/JoinView.vue'
 import SettingsView from './views/SettingsView.vue'
@@ -27,6 +28,7 @@ import BadgesView from './views/BadgesView.vue'
 import TrainView from './views/TrainView.vue'
 import './style.css'
 import { startWaves } from './waves'
+import { startPhoneApp } from './phone'
 
 const shared = { primary: '#1aa7ec', secondary: '#ff6b4a', accent: '#ffb703', success: '#06b6a4', error: '#d64545' }
 
@@ -54,6 +56,7 @@ const router = createRouter({
   routes: [
     { path: '/login', component: AuthView, meta: { open: true } },
     { path: '/privacy', component: PrivacyView, meta: { open: true } },
+    { path: '/delete-account', component: DeleteAccountView, meta: { open: true } },
     { path: '/invite/:token', component: InviteView, props: true }, // signed out: the login page reads the link first
     { path: '/', component: TodayView },
     { path: '/groups', component: GroupsView },
@@ -85,3 +88,4 @@ router.beforeEach((to) => {
 
 createApp(App).use(router).use(vuetify).mount('#app')
 startWaves()
+startPhoneApp(router) // only does something inside the Android app

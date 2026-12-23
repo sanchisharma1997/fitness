@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import phone
 from .auth import SECRET_KEY, current_user
 from .db import get_db
 from .mailer import APP_URL
@@ -119,10 +120,14 @@ def notify(db: Session, user_ids: Iterable[int], title: str, body: str, url: str
         return 0
     devices = [{"id": d.id, "endpoint": d.endpoint, "p256dh": d.p256dh, "auth": d.auth}
                for d in db.scalars(select(PushDevice).where(PushDevice.user_id.in_(ids)))]
+    phones = phone.devices(db, ids)  # the Android app (Firebase), next to the browsers
     db.commit()  # hand the database connection back while we wait for the network
-    if not devices:
+    if not devices and not phones:
         return 0
     short = body if len(body) <= 160 else body[:157] + "…"
+    sent = _to_phones(db, phones, title, short, url, room or url) if phones else 0
+    if not devices:
+        return sent
     payload = json.dumps({"title": title[:80], "body": short, "url": url, "tag": room or url}).encode()
     answers = list(_pool.map(lambda d: _send(d, payload), devices))
     gone = [d["id"] for d, code in zip(devices, answers) if code in (404, 410)]
@@ -133,7 +138,16 @@ def notify(db: Session, user_ids: Iterable[int], title: str, body: str, url: str
     refused = {code for code in answers if code and code >= 300 and code not in (404, 410)}
     if refused:
         log.warning("Push services answered %s", sorted(refused))
-    return sum(1 for code in answers if code and code < 300)
+    return sent + sum(1 for code in answers if code and code < 300)
+
+
+def _to_phones(db: Session, phones: list, title: str, body: str, url: str, tag: str) -> int:
+    auth = phone._access_token()
+    if not auth:
+        return 0
+    answers = list(_pool.map(lambda d: phone.send(d, title, body, url, tag, auth), phones))
+    phone.forget(db, [d["id"] for d, a in zip(phones, answers) if a == "gone"])
+    return answers.count("ok")
 
 
 # ---------- this device ----------
