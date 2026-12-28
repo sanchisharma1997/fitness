@@ -1,0 +1,24 @@
+App/build
+App/Pods
+App/output
+App/App/public
+DerivedData
+xcuserdata
+
+# Cordova plugins for Capacitor
+capacitor-cordova-ios-plugins
+
+# Generated Config files
+App/App/capacitor.config.json
+App/App/config.xml
+
+# Firebase settings, copied in by the build (never in this public repo)
+App/App/firebase/GoogleService-Info.plist
+# Signing files fastlane may leave behind
+*.mobileprovision
+*.p12
+*.p8
+*.cer
+App/fastlane/report.xml
+App/fastlane/README.md
+App/build-output

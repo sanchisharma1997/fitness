@@ -1,0 +1,79 @@
+# Builds the iPhone app on a GitHub cloud Mac, signs it and sends it to TestFlight.
+# Run by .github/workflows/ios.yml only: every value below comes from GitHub secrets, never from this public repo.
+# See docs/ios-app.md for what each secret is.
+
+default_platform(:ios)
+
+APP_ID = "com.fitnesssquad.app" # the bundle ID registered with Apple; it can never change
+PROJECT = "App.xcodeproj"
+
+def need(name)
+  value = ENV[name].to_s
+  UI.user_error!("GitHub secret #{name} is missing. See docs/ios-app.md.") if value.empty?
+  value
+end
+
+platform :ios do
+  desc "Sign the app and send a new build to TestFlight"
+  lane :beta do
+    setup_ci # a throwaway keychain on the cloud Mac
+
+    api_key = app_store_connect_api_key(
+      key_id: need("ASC_KEY_ID"),
+      issuer_id: need("ASC_ISSUER_ID"),
+      key_content: need("ASC_KEY_P8_BASE64"),
+      is_key_content_base64: true,
+      in_house: false
+    )
+    team_id = need("APPLE_TEAM_ID")
+
+    # Certificate and profile live encrypted in a private repo (fastlane match), never here.
+    # Only the very first run creates them (the workflow's "create signing" box); later runs only read them.
+    need("MATCH_GIT_URL")
+    need("MATCH_PASSWORD")
+    match(
+      type: "appstore",
+      app_identifier: APP_ID,
+      team_id: team_id,
+      api_key: api_key,
+      readonly: ENV["CREATE_SIGNING"] != "true"
+    )
+    profile = ENV["sigh_#{APP_ID}_appstore_profile-name"]
+
+    update_code_signing_settings(
+      path: PROJECT,
+      targets: ["App"],
+      use_automatic_signing: false,
+      team_id: team_id,
+      code_sign_identity: "Apple Distribution",
+      profile_name: profile,
+      bundle_identifier: APP_ID
+    )
+
+    # Each upload needs a higher build number than the last one TestFlight has.
+    build = latest_testflight_build_number(api_key: api_key, app_identifier: APP_ID, initial_build_number: 0) + 1
+
+    # Google sign-in returns to the app at the iOS client ID, reversed: 123-abc.apps.googleusercontent.com
+    # becomes com.googleusercontent.apps.123-abc
+    google = ENV["GOOGLE_IOS_CLIENT_ID"].to_s.strip
+    UI.important("GOOGLE_IOS_CLIENT_ID isn't set: Google sign-in won't work in this build") if google.empty?
+    scheme = google.empty? ? "com.googleusercontent.apps.not-set" : google.split(".").reverse.join(".")
+
+    build_app(
+      project: PROJECT,
+      scheme: "App",
+      configuration: "Release",
+      export_method: "app-store",
+      output_directory: "build-output",
+      xcargs: "CURRENT_PROJECT_VERSION=#{build} GOOGLE_IOS_URL_SCHEME=#{scheme}",
+      export_options: { provisioningProfiles: { APP_ID => profile } }
+    )
+
+    upload_to_testflight(
+      api_key: api_key,
+      app_identifier: APP_ID,
+      skip_waiting_for_build_processing: true # internal testers get it once Apple has processed it
+    )
+    UI.success("Build #{build} is on its way to TestFlight")
+  end
+end
