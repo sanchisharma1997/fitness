@@ -14,6 +14,7 @@ async function load() {
 }
 onMounted(() => load().catch((e) => (error.value = e.message)))
 
+const TINTS = ['peach', 'rose', 'sky', 'grape', 'mint', 'sun']
 const FOR_LABEL = { female: 'For women', male: 'For men' }
 const choices = computed(() => {
   if (!data.value) return []
@@ -122,7 +123,7 @@ const fmt = (d) => new Date(d + 'T12:00').toLocaleDateString(undefined, { day: '
   <section class="band">
     <v-container class="narrow">
       <h1 class="fun-title">My goals</h1>
-      <p class="mb-0"><v-icon icon="mdi-lock" size="18" /> Private: only you can see your goals.</p>
+      <p class="mb-0"><v-icon icon="mdi-lock" size="16" /> Only you can see your goals</p>
     </v-container>
   </section>
 
@@ -143,9 +144,9 @@ const fmt = (d) => new Date(d + 'T12:00').toLocaleDateString(undefined, { day: '
     </v-card>
 
     <div>
-      <h2 class="fun-title mb-2">{{ data.active.length ? 'Start another goal' : 'Pick a goal' }}</h2>
+      <h2 class="fun-title mb-2" :class="{ first: !data.active.length }">{{ data.active.length ? 'Start another goal' : 'Pick a goal' }}</h2>
       <div class="grid">
-        <button v-for="p in choices" :key="p.key" class="pick chunky" :class="{ running: p.running }" @click="pick(p)">
+        <button v-for="(p, i) in choices" :key="p.key" class="pick" :class="[TINTS[i % TINTS.length], { running: p.running }]" @click="pick(p)">
           <div class="emoji">{{ p.emoji }}</div>
           <div class="fun-title t">{{ p.title }}</div>
           <div class="text-caption b">{{ p.blurb }}</div>
@@ -231,11 +232,13 @@ const fmt = (d) => new Date(d + 'T12:00').toLocaleDateString(undefined, { day: '
 <style scoped>
 .narrow { max-width: 640px; }
 .d-grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
-.emoji { font-size: 34px; line-height: 1; }
+.emoji { font-size: 38px; line-height: 1; }
+.first { margin-top: 44px; }
+.pick:focus-visible { outline: 3px solid #ffb703; outline-offset: 2px; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.pick { text-align: left; padding: 14px; border-radius: 20px; background: rgb(var(--v-theme-surface)); color: inherit; cursor: pointer; transition: transform .12s; }
+.pick { text-align: left; padding: 14px; border-radius: 24px; border: 0; font: inherit; cursor: pointer; transition: transform .12s; }
 .pick:active { transform: scale(.97); }
 .pick.running { opacity: .6; cursor: default; }
 .pick .t { font-size: 17px; margin: 6px 0 4px; }
-.pick .b { opacity: .75; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pick .b { opacity: .9; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 </style>

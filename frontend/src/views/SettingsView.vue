@@ -3,7 +3,6 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
 import { api, session, setUser, logout } from '../api'
-import InviteFriends from '../components/InviteFriends.vue'
 import NotifyCard from '../components/NotifyCard.vue'
 import PhoneHealthCard from '../components/PhoneHealthCard.vue'
 import { inApp } from '../phone'
@@ -153,12 +152,11 @@ function bye() {
       </v-expand-transition>
     </v-card>
 
-    <InviteFriends />
-
     <!-- fun stuff -->
     <v-card class="chunky" elevation="0">
       <v-list class="bg-transparent">
         <v-list-item to="/badges" prepend-icon="mdi-medal-outline" title="My badges" subtitle="What you've earned, and which ones groups see" append-icon="mdi-chevron-right" />
+        <v-list-item to="/groups" prepend-icon="mdi-account-plus-outline" title="Invite friends" subtitle="Your link and QR code are in Groups" append-icon="mdi-chevron-right" />
         <v-list-item to="/health/setup" prepend-icon="mdi-human-handsup" title="My body &amp; habits" subtitle="Only you can see this" append-icon="mdi-chevron-right" />
         <v-list-item :prepend-icon="soundOn ? 'mdi-volume-high' : 'mdi-volume-off'" title="Sip sounds" @click="toggleSound">
           <template #append><v-switch :model-value="soundOn" color="secondary" inset hide-details readonly /></template>

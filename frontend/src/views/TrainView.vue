@@ -5,6 +5,8 @@ import { useRoute } from 'vue-router'
 import { addDays, api, parseYmd } from '../api'
 import { loadTraining, time, training } from '../training'
 import BigDay from '../components/BigDay.vue'
+import HealthTabs from '../components/HealthTabs.vue'
+import PlanCard from '../components/PlanCard.vue'
 import DayWorkouts from '../components/DayWorkouts.vue'
 import ExerciseGuide from '../components/ExerciseGuide.vue'
 import RunTracker from '../components/RunTracker.vue'
@@ -80,8 +82,9 @@ const weekName = (i) => ['4 weeks ago', '3 weeks ago', '2 weeks ago', 'Week befo
 <template>
   <section class="band">
     <v-container class="narrow">
-      <h1 class="fun-title">My training</h1>
-      <p class="mb-0"><v-icon icon="mdi-lock" size="18" /> Only you can see this, unless you share a workout.</p>
+      <h1 class="fun-title text-center mb-0">Training</h1>
+      <p class="mb-0 text-body-2 text-center"><v-icon icon="mdi-lock" size="16" /> Only you can see this, unless you share a workout</p>
+      <HealthTabs :day="day" :today="today" />
     </v-container>
   </section>
 
@@ -124,6 +127,8 @@ const weekName = (i) => ['4 weeks ago', '3 weeks ago', '2 weeks ago', 'Week befo
         <DayWorkouts :key="version" :day="day" :today="today" @changed="loadWeek" />
       </v-card>
 
+      <PlanCard />
+
       <RunTracker @saved="tracked" />
 
       <ExerciseGuide />
@@ -153,12 +158,11 @@ const weekName = (i) => ['4 weeks ago', '3 weeks ago', '2 weeks ago', 'Week befo
         <h2 class="fun-title mb-3">My level</h2>
         <div class="d-grid levels" role="radiogroup" aria-label="My level">
           <button v-for="l in LEVELS" :key="l.v" type="button" role="radio" class="level" :class="{ on: data.level === l.v }" :aria-checked="data.level === l.v" :disabled="busy || (l.v === 'hardcore' && !data.can_hardcore)" @click="setLevel(l.v)">
-            <span class="emoji" aria-hidden="true">{{ l.e }}</span><span><b>{{ l.t }}</b><br><small>{{ l.d }}</small></span>
-            <v-icon v-if="data.level === l.v" icon="mdi-check-circle" color="success" />
+            <span class="emoji" aria-hidden="true">{{ l.e }}</span><b>{{ l.t }}</b>
           </button>
         </div>
         <p v-if="!data.can_hardcore" class="text-body-2 mt-3 mb-0">Hardcore is for adults.<template v-if="!data.knows_age"> Add your age in <RouterLink to="/health/setup">My body &amp; habits</RouterLink> to switch it on.</template></p>
-        <p class="text-body-2 text-medium-emphasis mt-3 mb-0">Your level only changes what you see here and how the coach plans. Everyone's goals and badges count the same.</p>
+        <p class="text-body-2 mt-3 mb-0"><b>{{ LEVELS.find((l) => l.v === data.level)?.d }}</b> Goals and badges count the same at every level.</p>
       </v-card>
 
       <v-btn v-if="!data.paused" variant="text" prepend-icon="mdi-bandage" @click="pausing = true">Injured or unwell? Pause training</v-btn>
@@ -198,9 +202,8 @@ const weekName = (i) => ['4 weeks ago', '3 weeks ago', '2 weeks ago', 'Week befo
 .records li:last-child { border: 0; }
 .records small { opacity: .75; }
 .best { font: 700 18px Fredoka, sans-serif; text-align: right; }
-.levels { gap: 10px; }
-.level { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: left; padding: 12px 14px; border-radius: 16px; border: 2px solid rgba(var(--v-theme-primary), .3); background: transparent; color: inherit; font: 16px/1.35 Nunito, sans-serif; cursor: pointer; }
-.level small { font-size: 14px; opacity: .8; }
-.level.on { border-color: rgb(var(--v-theme-success)); background: rgba(var(--v-theme-success), .14); }
+.levels { gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.level { display: grid; justify-items: center; gap: 6px; padding: 12px 4px; border-radius: 20px; border: 3px solid transparent; background: rgb(var(--v-theme-surface-variant)); color: inherit; font: 15px/1.2 Nunito, sans-serif; cursor: pointer; }
+.level.on { border-color: rgb(var(--v-theme-success)); background: rgba(var(--v-theme-success), .16); }
 .level:disabled:not(.on) { opacity: .55; cursor: default; }
 </style>

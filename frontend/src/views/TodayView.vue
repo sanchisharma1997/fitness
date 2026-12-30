@@ -70,10 +70,6 @@ const label = computed(() =>
       <h1 class="fun-title">
         {{ e.glasses >= target ? 'Goal smashed!' : e.glasses ? 'Keep it flowing' : 'Time for a glass?' }}
       </h1>
-      <div class="d-flex ga-2 flex-wrap">
-        <v-chip color="accent" variant="flat" prepend-icon="mdi-star">{{ stars }} water star{{ stars === 1 ? '' : 's' }} this week</v-chip>
-        <v-chip color="secondary" variant="flat" prepend-icon="mdi-water">{{ (weekTotal * 0.25).toFixed(1) }} L this week</v-chip>
-      </div>
     </v-container>
   </section>
 
@@ -83,33 +79,33 @@ const label = computed(() =>
     <PhoneHealthCard v-if="inApp" gentle />
 
     <!-- my glass -->
-    <v-card class="chunky pa-5 text-center hero-card" :class="{ party }" elevation="0" :style="{ '--c': session.user?.color || '#1aa7ec' }">
+    <v-card class="chunky sky pa-4 hero-card" :class="{ party }" elevation="0" :style="{ '--c': session.user?.color || '#1aa7ec' }">
       <div v-if="party" class="splash" aria-hidden="true"><i v-for="n in 14" :key="n" :style="{ '--a': n * 26 + 'deg' }"></i></div>
+      <div class="drink">
+        <WaterGlass :value="e.glasses" :target="target" :color="session.user?.color" :size="112" tappable @tap="sip(day, 1)" />
+        <div class="much">
+          <p class="count"><b>{{ e.glasses }}</b> of {{ target }}</p>
+          <p class="mb-0 font-weight-bold">glasses {{ label }}</p>
+          <p class="text-body-2 mb-0 mt-2">
+            {{ (e.glasses * 0.25).toFixed(2).replace(/\.?0+$/, '') }} L<template v-if="e.teas">, {{ e.teas }} herbal tea{{ e.teas > 1 ? 's' : '' }}</template>
+            <template v-if="nextUp"><br>Next: {{ nextUp.when }}</template>
+          </p>
+        </div>
+      </div>
+      <div class="actions">
+        <v-btn size="large" height="56" color="primary" variant="flat" prepend-icon="mdi-plus" class="grow" @click="sip(day, 1)">Glass</v-btn>
+        <v-btn size="large" height="56" color="surface" variant="flat" prepend-icon="mdi-tea" @click="sip(day, 1, true)">Tea</v-btn>
+        <v-btn height="56" width="56" color="surface" variant="flat" icon="mdi-undo" :disabled="!e.glasses" aria-label="Oops, take one away" @click="sip(day, -1)" />
+      </div>
       <div class="week">
         <button v-for="(d, i) in week" :key="d" class="wd" :class="{ on: d === day, hit: entryFor(d).glasses >= target, future: d > today }"
           :disabled="d > today" :aria-label="`Show ${parseYmd(d).toLocaleDateString(undefined, { weekday: 'long' })}`" @click="day = d">
           <span>{{ NAMES[i] }}</span>
-          <v-icon v-if="entryFor(d).glasses >= target" icon="mdi-star" size="16" />
-          <b v-else>{{ d > today ? '' : entryFor(d).glasses }}</b>
+          <v-icon v-if="entryFor(d).glasses >= target" icon="mdi-star" size="18" />
+          <b v-else>{{ d > today ? '·' : entryFor(d).glasses }}</b>
         </button>
       </div>
-
-      <WaterGlass :value="e.glasses" :target="target" :color="session.user?.color" :size="150" tappable class="mx-auto my-3" @tap="sip(day, 1)" />
-      <p class="text-medium-emphasis text-body-2 mb-1"><v-icon icon="mdi-gesture-tap" size="16" /> Tap the glass to take a sip</p>
-
-      <p class="count"><b>{{ e.glasses }}</b> / {{ target }} <span class="text-medium-emphasis">glasses {{ label }}</span></p>
-      <v-progress-linear :model-value="(e.glasses / target) * 100" :color="e.glasses >= target ? 'accent' : session.user?.color" height="14" rounded class="my-2" />
-      <p class="text-medium-emphasis text-body-2">
-        {{ (e.glasses * 0.25).toFixed(2).replace(/\.?0+$/, '') }} L
-        <template v-if="e.teas"> · incl. {{ e.teas }} herbal tea{{ e.teas > 1 ? 's' : '' }}</template>
-        <template v-if="nextUp"> · next up: <b>{{ nextUp.when }}</b></template>
-      </p>
-
-      <div class="actions">
-        <v-btn size="large" height="56" :color="session.user?.color || 'primary'" variant="flat" prepend-icon="mdi-cup-water" class="grow" @click="sip(day, 1)">+ Glass</v-btn>
-        <v-btn size="large" height="56" color="success" variant="tonal" prepend-icon="mdi-tea" @click="sip(day, 1, true)">Tea</v-btn>
-        <v-btn height="56" width="56" variant="tonal" icon="mdi-undo" :disabled="!e.glasses" aria-label="Oops, take one away" @click="sip(day, -1)" />
-      </div>
+      <p class="text-body-2 mb-0 mt-2 text-center">{{ stars ? `⭐ ${stars} water star${stars === 1 ? '' : 's'} and ` : '' }}{{ (weekTotal * 0.25).toFixed(1) }} L this week</p>
     </v-card>
 
     <NextUp v-if="ready" />
@@ -124,11 +120,9 @@ const label = computed(() =>
       </div>
     </v-card>
 
-    <StreakCard v-if="ready" :version="logged" />
-
     <HabitTiles v-if="ready" :day="day" :today="today" @changed="logged++" />
 
-    <FlashCard />
+    <StreakCard v-if="ready" :version="logged" />
 
     <!-- my groups -->
     <div>
@@ -145,31 +139,36 @@ const label = computed(() =>
       <v-list v-else class="bg-transparent pa-0">
         <v-list-item v-for="g in groups" :key="g.id" :to="'/groups/' + g.id" class="gitem chunky mb-2" rounded="xl" :title="g.name"
           :subtitle="`${g.members} ${g.members === 1 ? 'person' : 'people'} · you're ${g.role === 'member' ? 'a member' : 'the ' + g.role}`">
-          <template #prepend><v-avatar color="primary"><v-icon icon="mdi-waves" /></v-avatar></template>
+          <template #prepend><v-avatar class="rose"><v-icon icon="mdi-account-group" /></v-avatar></template>
           <template #append><v-icon icon="mdi-chevron-right" /></template>
         </v-list-item>
       </v-list>
     </div>
+
+    <FlashCard />
   </v-container>
 </template>
 
 <style scoped>
 .narrow { max-width: 640px; }
-.d-grid { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.d-grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 .hero-card { position: relative; overflow: hidden; }
-.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.wd {
-  display: grid; place-items: center; gap: 2px; padding: 8px 0; border-radius: 14px; border: 2px solid transparent;
-  background: rgb(var(--v-theme-surface-variant)); color: inherit; font: 700 13px Nunito, sans-serif; cursor: pointer; min-height: 52px;
-}
-.wd.on { border-color: rgb(var(--v-theme-secondary)); background: rgba(var(--v-theme-secondary), .12); }
-.wd.hit { background: #ffb703; color: #3a2a00; }
-.wd.future { opacity: .4; cursor: default; }
-.count { font-size: 18px; margin: 0; }
-.count b { font: 700 40px Fredoka, sans-serif; }
-.actions { display: flex; gap: 8px; margin-top: 12px; }
+.drink { display: flex; align-items: center; gap: 22px; padding: 6px 6px 0 10px; }
+.much { min-width: 0; flex: 1; }
+.count { font: 500 22px/1 Fredoka, sans-serif; margin: 0 0 4px; }
+.count b { font-weight: 600; font-size: 64px; }
+.actions { display: flex; gap: 8px; margin-top: 18px; }
 .actions .grow { flex: 1 1 0; min-width: 0; }
-.gitem { background: rgb(var(--v-theme-surface)); }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+.wd {
+  display: grid; place-items: center; gap: 2px; padding: 6px 0; border-radius: 16px; border: 3px solid transparent;
+  background: rgba(var(--v-theme-surface), .6); color: inherit; font: 700 14px Nunito, sans-serif; cursor: pointer; min-height: 54px;
+}
+.wd.on { border-color: rgb(var(--v-theme-primary)); background: rgb(var(--v-theme-surface)); }
+.wd.hit { background: #ffb703; color: #3a2a00; }
+.wd.future { opacity: .5; cursor: default; }
+.wd:focus-visible { outline: 3px solid rgb(var(--v-theme-secondary)); outline-offset: 2px; }
+.gitem { padding-block: 10px !important; background: rgb(var(--v-theme-surface)); }
 .party { animation: wiggle .5s; }
 .splash { position: absolute; left: 50%; top: 40%; pointer-events: none; z-index: 2; }
 .splash i {

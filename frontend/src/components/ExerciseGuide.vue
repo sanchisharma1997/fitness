@@ -34,7 +34,7 @@ const shown = computed(() => (all.value || search.value ? found.value : found.va
 
 <style scoped>
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-.ex { display: grid; gap: 4px; padding: 8px 6px 10px; border-radius: 16px; border: 2px solid rgba(var(--v-theme-primary), .3); background: transparent; color: inherit; font: 700 14px/1.2 Nunito, sans-serif; text-align: center; align-content: start; cursor: pointer; }
+.ex { display: grid; gap: 4px; padding: 8px 6px 10px; border-radius: 16px; border: 0; background: rgb(var(--v-theme-surface-variant)); color: inherit; font: 700 14px/1.2 Nunito, sans-serif; text-align: center; align-content: start; cursor: pointer; }
 .ex span { overflow-wrap: anywhere; }
 .ex:focus-visible { outline: 3px solid #ffb703; outline-offset: 2px; }
 </style>

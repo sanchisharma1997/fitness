@@ -7,7 +7,7 @@ import { hourNow } from '../clock'
 import { shrink } from '../photo'
 import { inApp } from '../phone'
 import BarcodeScanner from '../components/BarcodeScanner.vue'
-import DayWorkouts from '../components/DayWorkouts.vue'
+import HealthTabs from '../components/HealthTabs.vue'
 
 const route = useRoute()
 const today = ref('')
@@ -17,7 +17,6 @@ const claudeOn = ref(false)
 const data = ref(null)
 const week = ref([])
 const error = ref('')
-const myPlan = ref(null)
 const myGroups = ref([])
 const shareOffer = ref(null) // { dataUrl, caption } after saving a photo meal
 const sharedTo = ref([])
@@ -28,6 +27,8 @@ const MEALS = [
   { v: 'snack', t: 'Snack', i: 'mdi-food-apple' },
   { v: 'dinner', t: 'Dinner', i: 'mdi-food-turkey' },
 ]
+
+const TINT = { breakfast: 'sun', lunch: 'mint', snack: 'rose', dinner: 'grape' }
 
 function guessMeal() {
   const h = hourNow()
@@ -42,7 +43,6 @@ onMounted(async () => {
     today.value = h.today
     const asked = String(route.query.day || '') // the Today page links to the day you were on
     day.value = /^\d{4}-\d\d-\d\d$/.test(asked) && asked < h.today ? asked : h.today
-    myPlan.value = await api('/me/plan').catch(() => null)
     myGroups.value = (await api('/me').catch(() => ({ groups: [] }))).groups
   } catch (e) {
     error.value = e.message
@@ -270,10 +270,11 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
         <v-btn icon="mdi-chevron-left" variant="text" color="white" aria-label="Day before" @click="day = addDays(day, -1)" />
         <div class="flex-grow-1 text-center">
           <h1 class="fun-title mb-0">{{ dayLabel }}</h1>
-          <p class="mb-0 text-body-2"><v-icon icon="mdi-lock" size="16" /> Only you can see this page</p>
+          <p class="mb-0 text-body-2"><v-icon icon="mdi-lock" size="16" /> Only you can see this</p>
         </div>
         <v-btn icon="mdi-chevron-right" variant="text" color="white" :disabled="day >= today" aria-label="Next day" @click="day = addDays(day, 1)" />
       </div>
+      <HealthTabs :day="day" :today="today" />
     </v-container>
   </section>
 
@@ -290,33 +291,10 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
       </div>
     </v-card>
 
-    <!-- my plan -->
-    <v-card v-if="profile && myPlan?.coach_on" class="chunky pa-4 plan-card" elevation="0" to="/plan">
-      <div class="d-flex align-center ga-3">
-        <v-icon icon="mdi-auto-fix" size="36" color="secondary" />
-        <div class="flex-grow-1" style="min-width: 0">
-          <template v-if="myPlan.plan">
-            <div class="text-caption font-weight-bold">Day {{ myPlan.day_number }} · {{ myPlan.plan.title }}</div>
-            <div class="fun-title text-h6 text-truncate">{{ myPlan.paused ? 'Training is paused. Rest up.' : myPlan.rest ? 'Today: your planned rest day' : `Today: ${myPlan.today_move.activity}${myPlan.today_move.minutes ? ` · ${myPlan.today_move.minutes} min` : ''}` }}</div>
-          </template>
-          <template v-else-if="myPlan.next">
-            <div class="text-caption font-weight-bold">Starts {{ new Date(myPlan.next.started_on + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }) }}</div>
-            <div class="fun-title text-h6 text-truncate">{{ myPlan.next.title }}</div>
-          </template>
-          <template v-else>
-            <div class="fun-title text-h6">Get a plan</div>
-            <div class="text-body-2 text-medium-emphasis">The coach writes 3 plans that fit you. Pick one!</div>
-          </template>
-        </div>
-        <v-icon icon="mdi-chevron-right" />
-      </div>
-    </v-card>
-
     <!-- today's numbers -->
     <v-card v-if="data" class="chunky pa-5" elevation="0">
-      <div class="d-flex align-center mb-3">
-        <h2 class="fun-title">What I've eaten</h2>
-        <v-spacer />
+      <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-3">
+        <h2 class="fun-title mb-0">What I've eaten</h2>
         <v-chip v-if="profile?.bmi" size="small" variant="tonal" to="/health/setup">BMI {{ profile.bmi.value }}</v-chip>
       </div>
       <div class="rings">
@@ -325,7 +303,7 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
             <span class="fun-title text-subtitle-1">{{ r.v }}</span>
           </v-progress-circular>
           <div class="font-weight-bold text-body-2 mt-1">{{ r.k }}</div>
-          <div class="text-caption text-medium-emphasis">{{ r.g ? `of ${r.g} ${r.unit}` : r.unit }}</div>
+          <div class="text-body-2 text-medium-emphasis">{{ r.g ? `of ${r.g} ${r.unit}` : r.unit }}</div>
         </div>
       </div>
       <p class="text-body-2 text-center mt-3 mb-0">Carbs <b>{{ Math.round(data.totals.carbs_g) }}</b>{{ guide ? ` of ${guide.carbs_g}` : '' }} g · Fat <b>{{ Math.round(data.totals.fat_g) }}</b>{{ guide ? ` of ${guide.fat_g}` : '' }} g</p>
@@ -335,9 +313,9 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
     <!-- add food -->
     <v-card v-if="data" class="chunky pa-5" elevation="0">
       <h2 class="fun-title mb-1">What did you eat?</h2>
-      <p class="text-body-2 text-medium-emphasis mb-3">Type it like you'd tell a friend{{ canSpeak ? ', or tap the mic and say it' : '' }}. Example: "2 rotis, a bowl of dal and some salad". For packaged food, scan the barcode.</p>
-      <div class="d-flex flex-wrap ga-2 mb-3">
-        <v-chip v-for="m in MEALS" :key="m.v" :prepend-icon="m.i" :color="meal === m.v ? 'secondary' : undefined" :variant="meal === m.v ? 'flat' : 'outlined'" @click="meal = m.v">{{ m.t }}</v-chip>
+      <p class="text-body-2 text-medium-emphasis mb-3">Like "2 rotis, a bowl of dal and some salad"{{ canSpeak ? '. Or tap the mic and say it' : '' }}.</p>
+      <div class="meals mb-3">
+        <v-chip v-for="m in MEALS" :key="m.v" :color="meal === m.v ? 'secondary' : undefined" :variant="meal === m.v ? 'flat' : 'outlined'" @click="meal = m.v">{{ m.t }}</v-chip>
       </div>
       <div class="d-flex ga-2 align-start">
         <v-textarea v-model="text" :label="listening ? 'Listening… speak now' : 'I had…'" rows="2" auto-grow maxlength="500" hide-details class="flex-grow-1" />
@@ -346,10 +324,10 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
         </v-btn>
       </div>
       <div class="d-flex ga-2 mt-3">
-        <v-btn color="secondary" size="large" class="flex-grow-1" prepend-icon="mdi-calculator-variant" :loading="counting && !preview" :disabled="text.trim().length < 2 || snapping" @click="countIt">Count it</v-btn>
+        <v-btn color="secondary" size="large" class="flex-grow-1" :loading="counting && !preview" :disabled="text.trim().length < 2 || snapping" @click="countIt">Count it</v-btn>
         <v-btn v-if="claudeOn" color="primary" size="large" variant="tonal" prepend-icon="mdi-camera" :loading="snapping" @click="fileInput.click()">Photo</v-btn>
+        <v-btn color="primary" size="large" variant="tonal" prepend-icon="mdi-barcode-scan" @click="scanning = true">{{ preview?.counted_by === 'barcode' ? 'Scan another' : 'Scan pack' }}</v-btn>
       </div>
-      <v-btn block variant="text" color="primary" class="mt-2" prepend-icon="mdi-barcode-scan" @click="scanning = true">{{ preview?.counted_by === 'barcode' ? 'Scan another pack' : 'Scan a barcode' }}</v-btn>
       <BarcodeScanner v-model="scanning" @add="scanned" />
       <input ref="fileInput" type="file" accept="image/*" capture="environment" hidden @change="onPhoto" />
       <p v-if="snapping" class="text-body-2 text-center mt-2 mb-0">Having a good look at your plate… 👀</p>
@@ -408,10 +386,13 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
         </div>
       </v-expand-transition>
 
-      <!-- the day's food -->
-      <div v-for="m in byMeal" :key="m.v" class="mt-5">
+    </v-card>
+
+    <!-- the day's food -->
+    <v-card v-if="data && byMeal.length" class="chunky pa-5" elevation="0">
+      <div v-for="m in byMeal" :key="m.v" class="meal">
         <div class="d-flex align-center mb-1">
-          <v-icon :icon="m.i" class="mr-2" color="secondary" />
+          <v-avatar :class="TINT[m.v]" size="38" class="mr-3"><v-icon :icon="m.i" size="21" /></v-avatar>
           <b>{{ m.t }}</b>
           <v-spacer />
           <span class="text-medium-emphasis text-body-2">{{ Math.round(m.foods.reduce((a, f) => a + f.calories, 0)) }} kcal</span>
@@ -426,24 +407,6 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
       </div>
     </v-card>
 
-    <v-card class="chunky pa-4" elevation="0" to="/body">
-      <div class="d-flex align-center ga-3">
-        <span class="text-h4" aria-hidden="true">📏</span>
-        <div class="flex-grow-1"><div class="fun-title text-h6">My measurements</div><div class="text-body-2 text-medium-emphasis">Weight, waist, arms and more, over time</div></div>
-        <v-icon icon="mdi-chevron-right" />
-      </div>
-    </v-card>
-
-    <!-- workouts -->
-    <v-card v-if="data" class="chunky pa-5" elevation="0">
-      <div class="d-flex align-center mb-3">
-        <h2 class="fun-title mb-0">Workouts</h2>
-        <v-spacer />
-        <v-btn variant="text" append-icon="mdi-arrow-right" :to="day < today ? `/train?day=${day}` : '/train'">My training</v-btn>
-      </div>
-      <DayWorkouts :day="day" :today="today" />
-    </v-card>
-
     <!-- steps -->
     <v-card v-if="data" class="chunky pa-5" elevation="0">
       <div class="d-flex align-center mb-1">
@@ -451,7 +414,7 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
         <v-spacer />
         <v-fade-transition><v-chip v-if="moveSaved" color="success" size="small" prepend-icon="mdi-check">Saved</v-chip></v-fade-transition>
       </div>
-      <p class="text-body-2 text-medium-emphasis mb-3">Copy today's steps from your phone's health app or watch.</p>
+      <p class="text-body-2 text-medium-emphasis mb-3">From your phone's health app or watch.</p>
       <div class="d-flex ga-2 align-center">
         <v-text-field v-model="steps" type="number" inputmode="numeric" label="Steps" prepend-inner-icon="mdi-shoe-print" hide-details class="flex-grow-1" @update:model-value="saveMove" />
         <v-btn variant="tonal" height="48" @click="addSteps(1000)">+1k</v-btn>
@@ -466,14 +429,16 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
           <div class="text-caption" :class="{ 'font-weight-bold': d.day === day }">{{ dayLetter(d.day) }}</div>
         </div>
       </div>
-      <div class="text-caption text-medium-emphasis">Steps each day. Teal bars hit your goal.</div>
+      <div class="text-caption text-medium-emphasis">Green bars hit your goal.</div>
     </v-card>
   </v-container>
 </template>
 
 <style scoped>
 .narrow { max-width: 640px; }
-.plan-card { border-color: rgba(var(--v-theme-secondary), .35) !important; }
+.meals { display: flex; flex-wrap: wrap; gap: 6px; }
+.meals .v-chip { flex: 1 1 auto; min-width: 70px; justify-content: center; padding-inline: 10px; }
+.meal + .meal { margin-top: 18px; }
 .d-grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 .rings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .snap.small { width: 56px; height: 56px; }
@@ -482,7 +447,7 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
 .bubble { position: relative; background: rgb(var(--v-theme-surface)); border-radius: 16px; padding: 10px 12px; font-weight: 700; }
 .preview { background: rgb(var(--v-theme-surface-variant)); border-radius: 16px; }
 .item + .item { border-top: 1px dashed rgba(var(--v-theme-on-surface), .15); }
-.logged { background: rgb(var(--v-theme-surface-variant)); border-radius: 12px; }
+.logged { background: rgb(var(--v-theme-surface-variant)); border-radius: 16px; padding-left: 14px !important; }
 .pulse { animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(255, 107, 74, .25); } }
 .bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; align-items: end; }

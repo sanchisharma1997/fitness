@@ -118,28 +118,28 @@ const setDrinks = (n) => change('/me/alcohol/' + props.day, { drinks: n === null
       </ul>
 
       <div class="tiles">
-        <RouterLink class="tile wide" :class="{ met: goal.fiber?.met && (!goal.protein || goal.protein.met) }" :to="`/health?day=${day}`">
-          <div class="head"><span class="emo">🍛</span><b>Food</b><v-spacer /><span class="act">{{ data.food.calories ? 'Add more' : 'Add a meal' }}</span></div>
+        <RouterLink class="tile wide peach" :class="{ met: goal.fiber?.met && (!goal.protein || goal.protein.met) }" :to="`/health?day=${day}`">
+          <div class="head"><span class="emo">🍛</span><b>Food</b><v-spacer /><span class="go">{{ data.food.calories ? `${Math.round(data.food.calories).toLocaleString()} kcal` : 'Add a meal' }}</span><v-icon icon="mdi-plus" class="plus" /></div>
           <div v-for="k in ['protein', 'fiber'].filter((x) => goal[x])" :key="k" class="mt-2">
             <div class="d-flex text-body-2"><span>{{ NAME[k] }}</span><v-spacer /><b>{{ goal[k].value }}</b>&nbsp;/ {{ goal[k].target }} g</div>
             <div class="bar"><i :class="{ ok: goal[k].met }" :style="{ width: pct(goal[k]) + '%' }" /></div>
           </div>
-          <div v-if="!goal.protein && !goal.fiber" class="sub">{{ data.food.calories }} kcal so far</div>
+          <div v-if="!goal.protein && !goal.fiber && data.food.calories" class="sub mt-1">so far {{ when }}</div>
         </RouterLink>
 
-        <button type="button" class="tile" :class="{ met: goal.move?.met }" @click="openMove">
-          <div class="head"><span class="emo">👟</span><b>Move</b></div>
+        <button type="button" class="tile mint" :class="{ met: goal.move?.met }" @click="openMove">
+          <div class="head"><span class="emo">👟</span><b>Move</b><v-spacer /><v-icon :icon="goal.move?.met ? 'mdi-check-bold' : 'mdi-plus'" class="plus" /></div>
           <div class="num">{{ data.activity.steps.toLocaleString() }}<small> steps</small></div>
           <div class="sub">{{ data.activity.workout_minutes ? `+ ${data.activity.workout_minutes} min workout` : data.activity.paused ? 'Training paused 🩹' : data.activity.rest ? 'Rest day 🛌' : `of ${data.targets.steps.toLocaleString()}, or ${data.targets.workout} min` }}</div>
         </button>
 
-        <button type="button" class="tile" :class="{ met: goal.sleep?.met }" @click="openSleep">
-          <div class="head"><span class="emo">😴</span><b>Sleep</b></div>
+        <button type="button" class="tile grape" :class="{ met: goal.sleep?.met }" @click="openSleep">
+          <div class="head"><span class="emo">😴</span><b>Sleep</b><v-spacer /><v-icon :icon="goal.sleep?.met ? 'mdi-check-bold' : 'mdi-plus'" class="plus" /></div>
           <div class="num">{{ data.sleep_minutes ? hm(data.sleep_minutes) : '–' }}</div>
           <div class="sub">{{ data.sleep_minutes ? `goal ${hm(data.targets.sleep)}` : 'How long last night?' }}</div>
         </button>
 
-        <div class="tile wide" :class="{ met: goal.vitamins?.met }">
+        <div class="tile wide sun" :class="{ met: goal.vitamins?.met }">
           <div class="head"><span class="emo">💊</span><b>Vitamins</b><v-spacer /><button type="button" class="act" @click="open.vitamins = true">{{ data.has_supplements ? 'Edit list' : 'Add mine' }}</button></div>
           <div v-if="data.supplements.length" class="d-flex flex-wrap ga-2 mt-2">
             <button v-for="s in data.supplements" :key="s.id" type="button" class="pill" :class="{ on: s.taken }" :aria-pressed="s.taken" @click="take(s)">
@@ -221,33 +221,41 @@ const setDrinks = (n) => change('/me/alcohol/' + props.day, { drinks: n === null
 
 <style scoped>
 .when { font: 700 16px Nunito, sans-serif; opacity: .7; }
-.dots { display: flex; gap: 10px; list-style: none; padding: 0; margin: 0 0 14px; }
-.dots li { position: relative; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; background: rgb(var(--v-theme-surface-variant)); transition: transform .3s cubic-bezier(.3, 1.8, .5, 1); }
+.dots { display: flex; flex-wrap: wrap; gap: 10px; list-style: none; padding: 0; margin: 0 0 14px; }
+.dots li { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 21px; background: rgb(var(--v-theme-surface)); transition: transform .3s cubic-bezier(.3, 1.8, .5, 1); }
 .dots .face { filter: grayscale(1); opacity: .55; }
 .dots .met { background: #ffb703; transform: scale(1.08); }
 .dots .met .face { filter: none; opacity: 1; }
-.tick { position: absolute; right: -4px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%; background: rgb(var(--v-theme-success)); color: #fff; }
+.tick { position: absolute; right: -4px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%; background: rgb(var(--v-theme-success)); color: rgb(var(--v-theme-on-success)); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.tile { display: block; text-align: left; padding: 14px 16px; border-radius: 20px; color: inherit; text-decoration: none; font: inherit; background: rgb(var(--v-theme-surface)); border: 2px solid rgba(var(--v-theme-primary), .18); box-shadow: 0 4px 0 rgba(var(--v-theme-primary), .18); min-width: 0; }
+.tile { display: block; text-align: left; padding: 14px; border-radius: 24px; border: 0; color: inherit; text-decoration: none; font: inherit; background: rgb(var(--v-theme-surface)); min-width: 0; overflow-wrap: anywhere; transition: transform .15s; }
 button.tile { cursor: pointer; }
-button.tile:active, a.tile:active { transform: translateY(2px); }
+button.tile:active, a.tile:active { transform: scale(.97); }
+.plus { width: 40px; height: 40px; border-radius: 50%; background: rgba(var(--v-theme-surface), .75); font-size: 24px; flex-shrink: 0; }
+.met .plus { background: rgb(var(--v-theme-success)); color: rgb(var(--v-theme-on-success)); }
+.go { font-weight: 700; font-size: 14px; }
 .tile:focus-visible, .pill:focus-visible, .act:focus-visible { outline: 3px solid #ffb703; outline-offset: 2px; }
 .tile.wide { grid-column: 1 / -1; }
-.tile.met { border-color: rgb(var(--v-theme-success)); box-shadow: 0 4px 0 rgba(var(--v-theme-success), .45); }
-.tile.flat { box-shadow: none; }
-.head { display: flex; align-items: center; gap: 8px; }
-.emo { font-size: 24px; line-height: 1; }
-.num { font: 700 25px/1.2 Fredoka, sans-serif; margin-top: 8px; }
+.head { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 16px; }
+.head { overflow-wrap: normal; }
+.emo { font-size: 27px; line-height: 1; }
+.num { font: 600 27px/1.15 Fredoka, sans-serif; margin-top: 8px; }
 .num small { font-size: 14px; font-weight: 500; }
-.sub { font-size: 13px; opacity: .75; }
-.act { font: 800 14px Nunito, sans-serif; color: inherit; background: none; border: 0; cursor: pointer; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
-.bar { height: 10px; border-radius: 99px; background: rgb(var(--v-theme-surface-variant)); overflow: hidden; margin-top: 4px; }
-.bar i { display: block; height: 100%; border-radius: 99px; background: rgb(var(--v-theme-primary)); transition: width .5s; }
+.sub { font-size: 14px; opacity: .85; }
+.act { font: 800 14px Nunito, sans-serif; color: inherit; background: rgba(var(--v-theme-surface), .75); border: 0; border-radius: 99px; cursor: pointer; min-height: 40px; padding: 4px 16px; }
+.bar { height: 12px; border-radius: 99px; background: rgba(var(--v-theme-surface), .75); overflow: hidden; margin-top: 4px; }
+.bar i { display: block; height: 100%; border-radius: 99px; background: rgb(var(--v-theme-secondary)); transition: width .5s; }
 .bar i.ok { background: rgb(var(--v-theme-success)); }
-.pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border-radius: 99px; border: 2px solid rgba(var(--v-theme-primary), .3); background: transparent; color: inherit; font: 700 15px Nunito, sans-serif; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border-radius: 99px; border: 0; background: rgba(var(--v-theme-surface), .75); color: inherit; font: 700 15px Nunito, sans-serif; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 .pill small { font-weight: 400; }
-.pill.on { background: rgba(var(--v-theme-success), .2); border-color: rgb(var(--v-theme-success)); }
+.pill.on { background: rgb(var(--v-theme-success)); color: rgb(var(--v-theme-on-success)); }
 .count { min-width: 2.4em; text-align: center; }
 .big { font: 700 34px Fredoka, sans-serif; min-width: 5.6em; }
+@media (max-width: 400px) {
+  .tile:not(.wide) { padding: 12px; }
+  .tile:not(.wide) .head { gap: 3px; }
+  .tile:not(.wide) .emo { font-size: 21px; }
+  .tile:not(.wide) .plus { width: 34px; height: 34px; font-size: 20px; }
+}
 </style>

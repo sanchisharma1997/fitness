@@ -74,7 +74,7 @@ const dayName = (d, weekday) => parseYmd(d).toLocaleDateString(undefined, { week
 
 <style scoped>
 .streak { transition: background .4s; }
-.streak.lit { background: linear-gradient(160deg, rgba(255, 183, 3, .22), rgb(var(--v-theme-surface)) 60%); }
+.streak.lit { background: var(--sun); color: var(--sun-ink); }
 .fire { font-size: 44px; line-height: 1; filter: grayscale(1); opacity: .5; }
 .fire.warm { filter: none; opacity: .85; }
 .fire.lit { filter: none; opacity: 1; animation: flick 1.2s ease-in-out infinite; }

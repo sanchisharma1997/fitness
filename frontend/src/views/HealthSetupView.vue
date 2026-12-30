@@ -125,7 +125,7 @@ async function save() {
     <v-card class="chunky pa-5" elevation="0">
       <h2 class="fun-title mb-3">My body</h2>
 
-      <div class="d-flex align-center mb-1">
+      <div class="d-flex align-center mb-3">
         <span class="font-weight-bold">Height</span>
         <v-spacer />
         <v-btn-toggle v-model="feet" density="compact" rounded="pill" color="primary" mandatory variant="outlined" @update:model-value="(v) => v && fromCm()">
@@ -210,5 +210,5 @@ async function save() {
 .ticks span { position: absolute; transform: translateX(-50%); }
 .days { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
 .day { aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(var(--v-theme-primary), .4); font: 700 17px Fredoka, sans-serif; color: inherit; background: transparent; cursor: pointer; }
-.day.on { background: rgb(var(--v-theme-primary)); color: #fff; border-color: transparent; }
+.day.on { background: rgb(var(--v-theme-primary)); color: rgb(var(--v-theme-on-primary)); border-color: transparent; }
 </style>

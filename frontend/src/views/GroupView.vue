@@ -13,6 +13,8 @@ import PeoplePicker from '../components/PeoplePicker.vue'
 
 const props = defineProps({ id: String })
 const router = useRouter()
+const part = ref('today')
+const PARTS = [{ v: 'today', t: 'Today' }, { v: 'compete', t: 'Compete' }, { v: 'people', t: 'People' }]
 
 const today = ref(todayYmd())
 const weekStart = ref(mondayOf(today.value))
@@ -256,22 +258,13 @@ function toast(text, color = 'primary') {
     <v-container class="wide">
       <v-alert v-if="error" type="error" variant="tonal" rounded="lg">{{ error }}</v-alert>
       <template v-if="group">
-        <div class="d-flex align-center ga-2">
-          <v-btn icon="mdi-arrow-left" variant="text" to="/groups" aria-label="Back to groups" class="ml-n3" />
-          <v-chip size="small" :color="ROLE_COLOR[group.my_role] || 'white'" variant="flat">You're {{ group.my_role === 'member' ? 'a member' : 'the ' + group.my_role }}</v-chip>
-          <v-spacer />
-          <v-btn :to="`/groups/${group.id}/chat`" color="accent" prepend-icon="mdi-chat-processing" class="text-black">Chat</v-btn>
+        <div class="d-flex align-center ga-1">
+          <v-btn icon="mdi-arrow-left" variant="text" to="/groups" aria-label="Back to groups" class="ml-n3 flex-shrink-0" />
+          <h1 class="fun-title flex-grow-1 mb-0 gname">{{ group.name }}</h1>
+          <v-btn :to="`/groups/${group.id}/chat`" color="accent" variant="flat" prepend-icon="mdi-chat-processing" class="flex-shrink-0">Chat</v-btn>
         </div>
-        <h1 class="fun-title">{{ group.name }}</h1>
-        <div class="d-flex align-center ga-1 mb-3">
-          <v-btn icon="mdi-chevron-left" variant="text" size="small" aria-label="Previous week" @click="shiftWeek(-1)" />
-          <b>{{ weekLabel }}</b>
-          <v-btn icon="mdi-chevron-right" variant="text" size="small" aria-label="Next week" :disabled="isThisWeek" @click="shiftWeek(1)" />
-        </div>
-        <div class="stats">
-          <div class="stat"><span><v-icon icon="mdi-crown" size="15" /> Crown</span><b>{{ leader ? leader.name : 'Up for grabs' }}</b></div>
-          <div class="stat"><span><v-icon icon="mdi-water" size="15" /> Together</span><b>{{ totals.liters }} L</b></div>
-          <div class="stat"><span><v-icon icon="mdi-target" size="15" /> Group goal</span><b>{{ totals.pct }}%</b></div>
+        <div class="seg" role="group" aria-label="Parts of this page">
+          <button v-for="p in PARTS" :key="p.v" type="button" :class="{ on: part === p.v }" :aria-pressed="part === p.v" @click="part = p.v">{{ p.t }}</button>
         </div>
       </template>
       <h1 v-else-if="!error" class="fun-title">Filling the pool…</h1>
@@ -279,18 +272,27 @@ function toast(text, color = 'primary') {
   </section>
 
   <v-container v-if="group" class="lift wide main">
-    <MatchDay :group-id="group.id" />
-    <GroupExtras :group-id="group.id" :role="group.my_role" />
+    <div v-show="part !== 'people'" class="weekbar chunky">
+      <v-btn icon="mdi-chevron-left" variant="text" size="small" aria-label="Previous week" @click="shiftWeek(-1)" />
+      <b>{{ weekLabel }}</b>
+      <v-btn icon="mdi-chevron-right" variant="text" size="small" aria-label="Next week" :disabled="isThisWeek" @click="shiftWeek(1)" />
+    </div>
     <!-- day picker -->
-    <div class="days">
+    <div v-show="part === 'today'" class="days">
       <button v-for="(d, i) in days" :key="d" class="dayb" :class="{ on: d === day, today: d === today }" :disabled="d > today" @click="day = d">
         <span>{{ DAY_NAMES[i] }}</span><small>{{ parseYmd(d).getDate() }}</small>
       </button>
     </div>
 
-    <h2 class="fun-title">{{ dayLabel }} in the group</h2>
+    <div v-show="part === 'today'" class="stats">
+      <div class="stat sun"><span>👑 Leading</span><b>{{ leader ? (leader.is_me ? 'You!' : leader.name) : 'Up for grabs' }}</b></div>
+      <div class="stat sky"><span>💧 Together</span><b>{{ totals.liters }} L</b></div>
+      <div class="stat mint"><span>🎯 Group goal</span><b>{{ totals.pct }}%</b></div>
+    </div>
 
-    <div class="pool">
+    <h2 v-show="part === 'today'" class="fun-title mb-n2">{{ dayLabel }} in the group</h2>
+
+    <div v-show="part === 'today'" class="pool">
       <v-card v-for="m in members" :key="m.user_id" class="person chunky" :class="{ me: m.is_me, party: party && m.is_me }" :style="{ '--c': m.color }" elevation="0">
         <div v-if="party && m.is_me" class="splash" aria-hidden="true"><i v-for="n in 12" :key="n" :style="{ '--a': n * 30 + 'deg' }"></i></div>
         <div class="phead">
@@ -316,7 +318,7 @@ function toast(text, color = 'primary') {
       </v-card>
     </div>
 
-    <v-row>
+    <v-row v-show="part === 'compete'">
       <v-col cols="12" md="6">
         <v-card class="chunky pa-5" elevation="0" height="100%">
           <h2 class="fun-title">Race to the crown</h2>
@@ -359,8 +361,11 @@ function toast(text, color = 'primary') {
       </v-col>
     </v-row>
 
+    <MatchDay v-show="part === 'compete'" :group-id="group.id" />
+    <GroupExtras :group-id="group.id" :role="group.my_role" :part="part" />
+
     <!-- invite people (owner + captains) -->
-    <v-card v-if="runner" class="chunky pa-5" elevation="0">
+    <v-card v-if="runner" v-show="part === 'people'" class="chunky pa-5" elevation="0">
       <h2 class="fun-title mb-1">Bring people in</h2>
       <template v-if="addable.length">
         <p class="text-medium-emphasis mb-3">Pick from your people. They're in straight away.</p>
@@ -389,7 +394,7 @@ function toast(text, color = 'primary') {
     </v-card>
 
     <!-- people -->
-    <v-card class="chunky pa-5" elevation="0">
+    <v-card v-show="part === 'people'" class="chunky pa-5" elevation="0">
       <h2 class="fun-title">Who's in</h2>
       <v-list lines="two" class="bg-transparent">
         <v-list-item v-for="m in members" :key="m.user_id" class="px-0" :title="m.is_me ? m.name + ' (you)' : m.name" :subtitle="`${ROLE[m.role]} · goal ${m.daily_target}/day`">
@@ -456,24 +461,27 @@ function toast(text, color = 'primary') {
 .wide { max-width: 1100px; }
 .main { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
 .main > * { min-width: 0; }
-.stats { display: flex; gap: 10px; flex-wrap: wrap; }
-.stat { background: #ffffff2b; border-radius: 16px; padding: 8px 14px; display: grid; min-width: 110px; flex: 1 1 0; }
-.stat span { font-size: 12px; font-weight: 700; opacity: .92; }
-.stat b { font: 600 21px Fredoka, sans-serif; overflow-wrap: anywhere; }
+.gname { min-width: 0; overflow-wrap: anywhere; }
+.weekbar { display: flex; align-items: center; justify-content: space-between; padding: 3px 6px; border-radius: 99px; background: rgb(var(--v-theme-surface)); }
+.stats { display: flex; gap: 8px; flex-wrap: wrap; }
+.stat { border-radius: 20px; padding: 10px 12px; display: grid; min-width: 96px; flex: 1 1 0; }
+.stat span { font-size: 13px; font-weight: 700; }
+.stat b { font: 600 20px/1.2 Fredoka, sans-serif; overflow-wrap: anywhere; }
 
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .dayb {
   display: grid; place-items: center; padding: 8px 0; border-radius: 14px; min-height: 54px; cursor: pointer;
-  background: rgb(var(--v-theme-surface)); color: inherit; font: 700 13px Nunito, sans-serif; border: 2px solid rgba(var(--v-theme-primary), .18);
+  background: rgb(var(--v-theme-surface)); color: inherit; font: 700 13px Nunito, sans-serif; border: 0;
 }
 .dayb small { opacity: .7; }
-.dayb.today { border-color: rgb(var(--v-theme-primary)); }
-.dayb.on { background: rgb(var(--v-theme-secondary)); color: #fff; border-color: rgb(var(--v-theme-secondary)); }
+.dayb.today:not(.on) { color: rgb(var(--zone)); }
+.v-theme--pondNight .dayb.today:not(.on) { color: inherit; }
+.dayb.on { background: rgb(var(--zone)); color: #fff; }
 .dayb:disabled { opacity: .4; cursor: default; }
 
 .pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-.person { padding: 12px; text-align: center; position: relative; overflow: hidden; border-top: 6px solid var(--c) !important; }
-.person.me { box-shadow: 0 6px 0 var(--c) !important; }
+.person { padding: 12px; text-align: center; position: relative; overflow: hidden; }
+.person.me { outline: 3px solid var(--c); outline-offset: -3px; }
 .phead { display: flex; align-items: center; gap: 8px; text-align: start; }
 .pname { overflow-wrap: anywhere; }
 .badges { display: flex; flex-wrap: wrap; gap: 4px; min-height: 22px; margin: 6px 0 4px; }
@@ -510,6 +518,5 @@ function toast(text, color = 'primary') {
 .qr { display: block; border-radius: 12px; }
 @media (max-width: 420px) {
   .pool { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .stat { min-width: 0; padding: 8px 10px; }
 }
 </style>

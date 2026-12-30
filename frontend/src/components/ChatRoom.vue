@@ -478,7 +478,7 @@ defineExpose({ add, sendPhoto, toBottom, fail: (message) => (error.value = messa
 <style scoped>
 .room { position: fixed; left: 0; right: 0; top: 0; height: 100dvh; display: flex; flex-direction: column; background: rgb(var(--v-theme-background)); z-index: 5; }
 .narrow { width: 100%; max-width: 720px; margin: 0 auto; }
-.head { background: rgb(var(--v-theme-primary)); color: #fff; padding-top: env(safe-area-inset-top); }
+.head { background: rgb(var(--zone)); color: #fff; padding-top: var(--bar-top); }
 .middle { flex: 1; min-height: 0; position: relative; }
 .list { height: 100%; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
 .inner { padding: 8px 12px 14px; display: flow-root; }
@@ -550,12 +550,12 @@ defineExpose({ add, sendPhoto, toBottom, fail: (message) => (error.value = messa
 .down b { background: rgb(var(--v-theme-secondary)); color: #2a0b03; border-radius: 99px; padding: 1px 8px; font-size: 13px; }
 .rise-enter-active, .rise-leave-active { transition: all .2s; }
 .rise-enter-from, .rise-leave-to { opacity: 0; transform: translateY(10px); }
-.foot { position: relative; border-top: 1px solid rgba(var(--v-theme-primary), .2); background: rgb(var(--v-theme-background)); padding-bottom: env(safe-area-inset-bottom); }
+.foot { position: relative; border-top: 1px solid rgba(var(--v-theme-primary), .2); background: rgb(var(--v-theme-background)); padding-bottom: var(--bar-bottom); }
 .answering { display: flex; align-items: center; gap: 8px; background: rgb(var(--v-theme-surface-variant)); color: rgb(var(--v-theme-on-surface-variant)); border-radius: 14px; padding: 4px 4px 4px 12px; margin-bottom: 8px; font-size: 13px; }
 .answering div { flex: 1; min-width: 0; }
 .answering b, .answering span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.sheet { border-radius: 24px 24px 0 0 !important; padding-bottom: calc(12px + env(safe-area-inset-bottom)) !important; }
+.sheet { border-radius: 24px 24px 0 0 !important; padding-bottom: calc(12px + var(--bar-bottom)) !important; }
 .choose { display: flex; justify-content: space-between; gap: 4px; padding: 4px 4px 10px; }
 .choose button { font-size: 28px; width: 50px; height: 50px; border-radius: 50%; transition: transform .15s; }
 .choose button:hover { transform: scale(1.2); }

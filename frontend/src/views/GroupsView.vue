@@ -69,7 +69,7 @@ const ROLE_COLOR = { owner: 'accent', captain: 'secondary', member: 'primary' }
   <section class="band">
     <v-container class="narrow">
       <h1 class="fun-title">Your groups</h1>
-      <p class="text-h6 font-weight-regular mb-0">Log once, splash everywhere: your glasses count in every group you're in.</p>
+      <p class="mb-0">Log once and it counts in every group you're in.</p>
     </v-container>
   </section>
 
@@ -80,7 +80,7 @@ const ROLE_COLOR = { owner: 'accent', captain: 'secondary', member: 'primary' }
 
     <v-card v-for="g in groups || []" :key="g.id" :to="'/groups/' + g.id" class="chunky gcard" elevation="0">
       <v-card-item>
-        <template #prepend><v-avatar color="primary" size="48"><v-icon icon="mdi-waves" size="28" /></v-avatar></template>
+        <template #prepend><v-avatar class="rose" size="48"><v-icon icon="mdi-account-group" size="28" /></v-avatar></template>
         <v-card-title>{{ g.name }}</v-card-title>
         <v-card-subtitle>{{ g.members }} {{ g.members === 1 ? 'person' : 'people' }}</v-card-subtitle>
         <template #append>
@@ -94,7 +94,7 @@ const ROLE_COLOR = { owner: 'accent', captain: 'secondary', member: 'primary' }
     <v-card to="/messages" class="chunky gcard" elevation="0">
       <v-card-item>
         <template #prepend>
-          <v-badge :model-value="unread > 0" :content="unread" color="error"><v-avatar color="accent" size="48"><v-icon icon="mdi-message-text" size="26" color="black" /></v-avatar></v-badge>
+          <v-badge :model-value="unread > 0" :content="unread" color="error"><v-avatar class="sun" size="48"><v-icon icon="mdi-message-text" size="26" /></v-avatar></v-badge>
         </template>
         <v-card-title>Chats</v-card-title>
         <v-card-subtitle>{{ unread ? `${unread} new` : 'Your groups and private chats' }}</v-card-subtitle>

@@ -1,6 +1,7 @@
 <script setup>
 // Private body measurements: write down any of them on a day, and see each one over time.
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import HealthTabs from '../components/HealthTabs.vue'
 import { api, parseYmd } from '../api'
 import { bloop } from '../fun'
 import MeasureChart from '../components/MeasureChart.vue'
@@ -98,9 +99,9 @@ async function remove(key, d) {
 <template>
   <section class="band">
     <v-container class="narrow">
-      <v-btn variant="text" prepend-icon="mdi-arrow-left" class="px-0 mb-1" to="/" color="white">Today</v-btn>
-      <h1 class="fun-title">My measurements</h1>
-      <p class="mb-0"><v-icon icon="mdi-lock" size="16" /> Only you can see these. No scores, no races, just your own story.</p>
+      <h1 class="fun-title text-center mb-0">My measurements</h1>
+      <p class="mb-0 text-body-2 text-center"><v-icon icon="mdi-lock" size="16" /> Only you can see these. No scores, no races.</p>
+      <HealthTabs />
     </v-container>
   </section>
 

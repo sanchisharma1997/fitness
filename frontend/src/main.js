@@ -30,14 +30,16 @@ import './style.css'
 import { startWaves } from './waves'
 import { startPhoneApp } from './phone'
 
-const shared = { primary: '#1aa7ec', secondary: '#ff6b4a', accent: '#ffb703', success: '#06b6a4', error: '#d64545' }
+// White text has to stay readable on these, so the light theme uses deep shades and the dark theme bright ones.
+const light = { primary: '#0a78c8', secondary: '#cc4b00', accent: '#ffb703', success: '#0b8573', error: '#c93636' }
+const dark = { primary: '#4bbcf5', secondary: '#ff8a5c', accent: '#ffc53d', success: '#2fcbb0', error: '#ff8a8a', 'on-primary': '#04263a', 'on-secondary': '#3a1400', 'on-success': '#04332b', 'on-error': '#3d0808' }
 
 const vuetify = createVuetify({
   theme: {
     defaultTheme: matchMedia('(prefers-color-scheme: dark)').matches ? 'pondNight' : 'pond',
     themes: {
-      pond: { dark: false, colors: { ...shared, background: '#f4fbff', surface: '#ffffff', 'surface-variant': '#e6f6ff', 'on-surface-variant': '#0b2533', chart: '#0b7db8' } },
-      pondNight: { dark: true, colors: { ...shared, background: '#071a24', surface: '#0f2a38', 'surface-variant': '#163a4c', 'on-surface-variant': '#e8f6ff', chart: '#3db5f0' } },
+      pond: { dark: false, colors: { ...light, background: '#eef7fd', surface: '#ffffff', 'surface-variant': '#e6f6ff', 'on-surface-variant': '#0b2533', chart: '#0b7db8' } },
+      pondNight: { dark: true, colors: { ...dark, background: '#071a24', surface: '#0f2a38', 'surface-variant': '#163a4c', 'on-surface-variant': '#e8f6ff', chart: '#3db5f0' } },
     },
   },
   defaults: {

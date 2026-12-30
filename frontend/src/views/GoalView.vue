@@ -335,7 +335,7 @@ const AUTO_HINT = { water: 'Ticked from your water glasses', water15: 'Ticked: 1
 .squares { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .squares.hard { grid-template-columns: repeat(10, 1fr); }
 .sq { aspect-ratio: 1; border-radius: 6px; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: rgba(0, 0, 0, .45); }
-.sq.full { background: rgb(var(--v-theme-success)); color: #fff; }
+.sq.full { background: rgb(var(--v-theme-success)); color: rgb(var(--v-theme-on-success)); }
 .sq.part { background: #ffd166; }
 .sq.none { background: rgba(var(--v-theme-primary), .12); }
 .sq.future { background: transparent; border: 2px dashed rgba(var(--v-theme-primary), .2); }

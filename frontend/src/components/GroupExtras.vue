@@ -6,7 +6,7 @@ import { api } from '../api'
 import { chime } from '../fun'
 import ChallengePicker from './ChallengePicker.vue'
 
-const props = defineProps({ groupId: [String, Number], role: String })
+const props = defineProps({ groupId: [String, Number], role: String, part: String })
 const router = useRouter()
 const data = ref(null)
 const streak = ref(null)
@@ -68,11 +68,11 @@ const canStart = () => choice.value?.program && (choice.value.program !== 'custo
 </script>
 
 <template>
-  <div v-if="data" class="d-grid">
+  <div v-if="data" v-show="part !== 'today' || streak" class="d-grid">
     <v-alert v-if="error" type="error" variant="tonal" rounded="lg" closable @click:close="error = ''">{{ error }}</v-alert>
 
     <!-- streaks -->
-    <v-card v-if="streak" class="chunky pa-5" elevation="0" :class="{ litcard: streak.today.met }">
+    <v-card v-if="streak" v-show="part === 'today'" class="chunky pa-5" elevation="0" :class="{ litcard: streak.today.met }">
       <div class="d-flex align-center ga-3">
         <div class="fire" :class="{ lit: streak.today.met }">🔥</div>
         <div class="flex-grow-1">
@@ -111,7 +111,7 @@ const canStart = () => choice.value?.program && (choice.value.program !== 'custo
     </v-card>
 
     <!-- the challenge board -->
-    <v-card v-if="data.challenge" class="chunky pa-5 board" elevation="0">
+    <v-card v-if="data.challenge" v-show="part === 'compete'" class="chunky pa-5 board" elevation="0">
       <div class="d-flex align-center ga-2 mb-1">
         <span class="big">{{ data.challenge.emoji }}</span>
         <div class="flex-grow-1">
@@ -148,14 +148,14 @@ const canStart = () => choice.value?.program && (choice.value.program !== 'custo
       <v-btn v-if="role === 'owner'" variant="text" size="small" color="error" class="mt-2" @click="confirmEnd = true">End the challenge</v-btn>
     </v-card>
 
-    <v-card v-else-if="data.can_run" class="chunky pa-5" elevation="0">
+    <v-card v-else-if="data.can_run" v-show="part === 'compete'" class="chunky pa-5" elevation="0">
       <h2 class="fun-title mb-1">🏆 Do a challenge together</h2>
       <p class="text-body-2 mb-3">Pick a goal like 75 Hard. Everyone ticks their own list, and a live board shows who's on which day.</p>
       <v-btn color="secondary" prepend-icon="mdi-flag-checkered" @click="starting = true">Start a group challenge</v-btn>
     </v-card>
 
     <!-- coach switch -->
-    <v-card v-if="data.can_run" class="chunky px-5 py-2" elevation="0">
+    <v-card v-if="data.can_run" v-show="part === 'people'" class="chunky px-5 py-2" elevation="0">
       <v-switch :model-value="data.coach_on" color="accent" hide-details inset @update:model-value="setCoach">
         <template #label>
           <div>
@@ -197,14 +197,13 @@ const canStart = () => choice.value?.program && (choice.value.program !== 'custo
 .fire.lit { filter: none; opacity: 1; animation: flick 1.2s ease-in-out infinite; }
 @keyframes flick { 50% { transform: scale(1.12) rotate(-4deg); } }
 .shields { font-size: 24px; white-space: nowrap; }
-.litcard { background: linear-gradient(160deg, #fff1e6, rgb(var(--v-theme-surface)) 55%); }
+.litcard { background: var(--sun); color: var(--sun-ink); }
 .bar { height: 12px; border-radius: 99px; background: rgba(var(--v-theme-primary), .12); overflow: hidden; }
 .fill { height: 100%; background: rgb(var(--v-theme-secondary)); border-radius: 99px; transition: width .5s; }
 .fill.ok { background: rgb(var(--v-theme-success)); }
 .who { position: relative; opacity: .5; }
 .who.done { opacity: 1; }
 .who .tick { position: absolute; right: -4px; bottom: -4px; font-size: 13px; }
-.board { background: linear-gradient(160deg, #fff8ec, rgb(var(--v-theme-surface)) 40%); }
 .join { border: 2px dashed rgba(var(--v-theme-secondary), .5); border-radius: 14px; }
 .row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed rgba(var(--v-theme-primary), .15); }
 .row.me { background: rgba(var(--v-theme-secondary), .07); border-radius: 12px; padding: 8px; }
