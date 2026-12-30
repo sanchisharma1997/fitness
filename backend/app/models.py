@@ -207,7 +207,7 @@ class FoodEntry(Base):
     carbs_g: Mapped[float] = mapped_column(Float, default=0)
     fat_g: Mapped[float] = mapped_column(Float, default=0)
     fiber_g: Mapped[float] = mapped_column(Float, default=0)
-    counted_by: Mapped[str] = mapped_column(String(16), default="list")  # list / claude
+    counted_by: Mapped[str] = mapped_column(String(16), default="list")  # list / claude / photo / barcode
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
@@ -544,7 +544,7 @@ class PushDevice(Base):
 
 
 class GroupStreakDay(Base):
-    """A day the whole group earned its streak: 50%+ of the group goal AND everyone shared a meal photo."""
+    """A day the whole group earned its streak: 50%+ of the group goal AND at least half shared a meal photo."""
 
     __tablename__ = "group_streak_days"
     __table_args__ = (UniqueConstraint("group_id", "day", name="uq_group_streak_day"),)

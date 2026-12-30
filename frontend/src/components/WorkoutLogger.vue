@@ -3,7 +3,9 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { api } from '../api'
 import { chime } from '../fun'
+import { guideFor } from '../exercises'
 import { EFFORTS, effortOf, kinds, loadTraining, pace, time, training } from '../training'
+import HowTo from './HowTo.vue'
 
 const open = defineModel({ type: Boolean })
 const props = defineProps({ day: String, workout: Object }) // workout: the one to change, or nothing for a new one
@@ -18,6 +20,7 @@ const error = ref('')
 const f = reactive({ minutes: 30, effort: null, exercises: [], distance_km: null, repeats: null, work_s: null, rest_s: null, count: null, note: '' })
 const data = computed(() => training.data)
 const k = computed(() => kinds.value[kind.value])
+const showing = ref(null) // the exercise they want to see
 const simple = computed(() => data.value?.level === 'easy' && !props.workout) // easy level: just minutes
 
 watch(open, async (v) => {
@@ -172,6 +175,7 @@ async function save() {
                 <div v-for="(e, i) in f.exercises" :key="i" class="ex">
                   <v-combobox v-model="e.name" :items="data.exercises" label="Exercise" variant="outlined" rounded="lg" density="comfortable" hide-details class="name" maxlength="40" />
                   <v-btn icon="mdi-close" size="small" variant="text" :aria-label="`Remove ${e.name || 'exercise'}`" @click="f.exercises.splice(i, 1)" />
+                  <v-btn v-if="guideFor(e.name)" variant="text" size="small" color="primary" prepend-icon="mdi-play-circle-outline" class="how" @click="showing = guideFor(e.name)">How to do it</v-btn>
                   <div class="three">
                     <v-text-field v-model="e.sets" type="number" inputmode="numeric" min="1" label="Sets" hide-details />
                     <v-text-field v-model="e.reps" type="number" inputmode="numeric" min="1" label="Reps" hide-details />
@@ -208,6 +212,7 @@ async function save() {
         <v-btn v-if="k" color="secondary" variant="flat" size="large" :loading="busy" @click="save">Save</v-btn>
       </div>
     </v-card>
+    <HowTo v-model="showing" />
   </v-dialog>
 </template>
 
@@ -228,6 +233,7 @@ async function save() {
 .effort.on { border-color: rgb(var(--v-theme-secondary)); background: rgba(var(--v-theme-secondary), .16); }
 .ex { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 4px; align-items: center; margin: 4px 0 18px; }
 .ex .three { grid-column: 1 / -1; }
+.how { grid-column: 1 / -1; justify-self: start; margin: -4px 0; }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .pace { min-width: 6em; }
 </style>

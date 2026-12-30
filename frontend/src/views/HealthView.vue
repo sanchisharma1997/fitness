@@ -6,6 +6,7 @@ import { chime } from '../fun'
 import { hourNow } from '../clock'
 import { shrink } from '../photo'
 import { inApp } from '../phone'
+import BarcodeScanner from '../components/BarcodeScanner.vue'
 import DayWorkouts from '../components/DayWorkouts.vue'
 
 const route = useRoute()
@@ -125,8 +126,18 @@ async function countIt() {
 
 function dropItem(i) {
   preview.value.items.splice(i, 1)
+  if (preview.value.counted_by === 'barcode') text.value = preview.value.items.map((i) => `${i.name}, ${i.amount}`).join('; ').slice(0, 500)
   if (!preview.value.items.length) preview.value = null
 }
+// ---------- food: scan a barcode ----------
+const scanning = ref(false)
+function scanned(item) {
+  const more = preview.value?.counted_by === 'barcode' ? preview.value.items : [] // scan a few things for one meal
+  preview.value = { items: [...more, item].slice(0, 30), unknown: [], counted_by: 'barcode' }
+  text.value = preview.value.items.map((i) => `${i.name}, ${i.amount}`).join('; ').slice(0, 500)
+  photoUrl.value = ''
+}
+
 // ---------- food: snap a photo ----------
 const fileInput = ref(null)
 const photoUrl = ref('')
@@ -324,7 +335,7 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
     <!-- add food -->
     <v-card v-if="data" class="chunky pa-5" elevation="0">
       <h2 class="fun-title mb-1">What did you eat?</h2>
-      <p class="text-body-2 text-medium-emphasis mb-3">Type it like you'd tell a friend{{ canSpeak ? ', or tap the mic and say it' : '' }}. Example: "2 rotis, a bowl of dal and some salad".</p>
+      <p class="text-body-2 text-medium-emphasis mb-3">Type it like you'd tell a friend{{ canSpeak ? ', or tap the mic and say it' : '' }}. Example: "2 rotis, a bowl of dal and some salad". For packaged food, scan the barcode.</p>
       <div class="d-flex flex-wrap ga-2 mb-3">
         <v-chip v-for="m in MEALS" :key="m.v" :prepend-icon="m.i" :color="meal === m.v ? 'secondary' : undefined" :variant="meal === m.v ? 'flat' : 'outlined'" @click="meal = m.v">{{ m.t }}</v-chip>
       </div>
@@ -338,6 +349,8 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
         <v-btn color="secondary" size="large" class="flex-grow-1" prepend-icon="mdi-calculator-variant" :loading="counting && !preview" :disabled="text.trim().length < 2 || snapping" @click="countIt">Count it</v-btn>
         <v-btn v-if="claudeOn" color="primary" size="large" variant="tonal" prepend-icon="mdi-camera" :loading="snapping" @click="fileInput.click()">Photo</v-btn>
       </div>
+      <v-btn block variant="text" color="primary" class="mt-2" prepend-icon="mdi-barcode-scan" @click="scanning = true">{{ preview?.counted_by === 'barcode' ? 'Scan another pack' : 'Scan a barcode' }}</v-btn>
+      <BarcodeScanner v-model="scanning" @add="scanned" />
       <input ref="fileInput" type="file" accept="image/*" capture="environment" hidden @change="onPhoto" />
       <p v-if="snapping" class="text-body-2 text-center mt-2 mb-0">Having a good look at your plate… 👀</p>
 
@@ -368,7 +381,8 @@ const dayLetter = (d) => parseYmd(d).toLocaleDateString(undefined, { weekday: 'n
             <v-btn icon="mdi-close" size="small" variant="text" :aria-label="`Remove ${it.name}`" @click="dropItem(i)" />
           </div>
           <p v-if="preview.unknown?.length" class="text-caption mb-2 mt-1"><v-icon icon="mdi-help-circle-outline" size="14" /> I didn't recognise: <b>{{ preview.unknown.join(', ') }}</b>. Try other words, or add it as a separate line.</p>
-          <p class="text-caption text-medium-emphasis mb-2">{{ preview.photo ? 'Guessed from your photo: a rough estimate.' : preview.counted_by === 'claude' ? 'Counted by Claude.' : 'Counted from our food list.' }} Numbers are estimates for typical home servings.
+          <p v-if="preview.counted_by === 'barcode'" class="text-caption text-medium-emphasis mb-2">Data from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>. If it looks wrong, trust the label.</p>
+          <p v-else class="text-caption text-medium-emphasis mb-2">{{ preview.photo ? 'Guessed from your photo: a rough estimate.' : preview.counted_by === 'claude' ? 'Counted by Claude.' : 'Counted from our food list.' }} Numbers are estimates for typical home servings.
             <a v-if="preview.photo && !fixing" href="#" @click.prevent="fixing = true">Not quite right? Fix it</a></p>
           <div class="d-flex ga-2">
             <v-btn variant="text" @click="preview = null; photoUrl = ''">{{ preview.photo ? 'Cancel' : 'Change' }}</v-btn>

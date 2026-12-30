@@ -17,7 +17,7 @@ from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
-from . import badges, health_sync, inbox, mailer, matches, people, phone, push, scores, workouts
+from . import badges, barcodes, health_sync, inbox, mailer, matches, people, phone, push, scores, workouts
 from .brand import APP_NAME
 from .auth import ADMIN_EMAILS, DEV_LOGIN, GOOGLE_CLIENT_ID, GOOGLE_IOS_CLIENT_ID, current_user, make_token, require_admin, verify_google_credential
 from .db import Base, engine, get_db
@@ -63,6 +63,7 @@ class LimitBusyRequests:
 
 app.add_middleware(LimitBusyRequests)
 app.include_router(health_router)  # private: body details, food, steps
+app.include_router(barcodes.router)  # packaged food by its barcode
 app.include_router(coach_router)  # private: Claude's plans and day reviews
 app.include_router(chat_router)  # group chat (members only)
 app.include_router(goals_router)  # private: personal goals

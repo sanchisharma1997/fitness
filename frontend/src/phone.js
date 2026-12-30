@@ -132,11 +132,13 @@ export function phoneSignedOut(token) {
 // ---------- steps and workouts from Health Connect or Apple Health ----------
 
 const HEALTH = 'fs-health-on' // they connected it in this app
-const READ = ['steps', 'workouts'] // only these; the app never writes anything
+// Android keeps a workout's distance apart from the workout. The first version of the app may not ask for it.
+const DISTANCE = platform === 'android' && / v[2-9]\b/.test(navigator.userAgent.split('FitnessSquadApp')[1] || '')
+const READ = ['steps', 'workouts', ...(DISTANCE ? ['distance'] : [])] // only these; the app never writes anything
 const healthModule = () => import('@capgo/capacitor-health')
 
 // unknown | none (no health app on this phone) | off | on
-export const health = reactive({ state: 'unknown', busy: false, error: '', last: null })
+export const health = reactive({ state: 'unknown', busy: false, error: '', last: null, noDistance: false })
 
 export async function checkHealth() {
   if (!inApp) return (health.state = 'none')
@@ -145,7 +147,7 @@ export async function checkHealth() {
     const { available } = await Health.isAvailable()
     if (!available) return (health.state = 'none')
     const { readAuthorized = [] } = await Health.checkAuthorization({ read: READ })
-    health.state = readAuthorized.length && localStorage.getItem(HEALTH) === '1' ? 'on' : 'off'
+    health.state = readAuthorized.some((x) => x !== 'distance') && localStorage.getItem(HEALTH) === '1' ? 'on' : 'off'
   } catch {
     health.state = 'none'
   }
@@ -158,7 +160,7 @@ export async function connectHealth() {
   try {
     const { Health } = await healthModule()
     const { readAuthorized = [] } = await Health.requestAuthorization({ read: READ })
-    if (!readAuthorized.length) {
+    if (!readAuthorized.some((x) => x !== 'distance')) {
       health.error = 'Nothing was shared. You can allow steps and exercise any time.'
       return
     }
@@ -194,6 +196,23 @@ function weekAgoMidnight() {
   return new Date(now - sinceMidnight - 7 * 86400000)
 }
 
+// How far a run, walk or ride was, from the watch or app that recorded it. Asked once per workout.
+const FAR = /walk|run|hik|cycl|bik|swim|row|wheel/i
+const distances = new Map()
+async function addDistance(Health, w) {
+  const id = w.platformId || w.startDate
+  if (w.totalDistance || !FAR.test(w.workoutType || '')) return
+  if (!distances.has(id)) {
+    try {
+      const { samples } = await Health.queryAggregated({ dataType: 'distance', startDate: w.startDate, endDate: w.endDate, bucket: 'hour', aggregation: 'sum' })
+      distances.set(id, samples.reduce((sum, s) => sum + (s.value || 0), 0))
+    } catch {
+      return // the workout still comes in, without its distance
+    }
+  }
+  if (distances.get(id) > 0) w.totalDistance = distances.get(id)
+}
+
 let syncing = null
 export function syncHealth() {
   if (!inApp || health.state !== 'on' || !session.token) return Promise.resolve(null)
@@ -204,10 +223,11 @@ export function syncHealth() {
       const { Health } = await healthModule()
       // They can allow one and not the other, and change their mind later: only ask for what's allowed now
       const { readAuthorized: may = [] } = await Health.checkAuthorization({ read: READ })
-      if (!may.length) {
+      if (!may.some((x) => x !== 'distance')) {
         health.state = 'off'
         return null
       }
+      health.noDistance = DISTANCE && may.includes('workouts') && !may.includes('distance')
       const startDate = weekAgoMidnight().toISOString()
       const endDate = new Date().toISOString()
       const { samples } = !may.includes('steps') ? { samples: [] }
@@ -220,6 +240,7 @@ export function syncHealth() {
         workouts.push(...page.workouts)
         anchor = page.anchor
       } while (anchor && workouts.length < 100)
+      if (may.includes('distance')) for (const w of workouts.slice(-30)) await addDistance(Health, w)
       const out = await api('/me/health-sync', {
         method: 'POST',
         body: {
@@ -245,9 +266,30 @@ export function syncHealth() {
   return syncing
 }
 
+// ---------- invite links ----------
+
+// An invite link that someone tapped, as a page in the app. Anything else is ignored.
+export function inviteIn(text) {
+  const found = String(text || '').match(/\/(join|invite)\/([\w-]{6,64})(?![\w-])/)
+  return found && `/${found[1]}/${found[2]}`
+}
+const OPENED = 'fs-opened-link' // the app was started with this link: don't go there again when the page reloads
+async function openLinks(App, router) {
+  const open = (url) => {
+    const here = String(url || '').startsWith(location.origin + '/') && inviteIn(url)
+    if (here) router.push(here)
+  }
+  App.addListener('appUrlOpen', ({ url }) => open(url))
+  const first = (await App.getLaunchUrl())?.url
+  if (first && sessionStorage.getItem(OPENED) !== first) {
+    sessionStorage.setItem(OPENED, first)
+    open(first)
+  }
+}
+
 // ---------- starting the app ----------
 
-// Called once from main.js. Android's back button goes back a page, notification taps open the right screen,
+// Called once from main.js. Android's back button goes back a page, notification taps and invite links open the right screen,
 // and coming back to the app syncs steps again.
 export async function startPhoneApp(router) {
   if (!inApp) return
@@ -256,5 +298,6 @@ export async function startPhoneApp(router) {
   App.addListener('backButton', ({ canGoBack }) => (canGoBack ? history.back() : App.minimizeApp()))
   App.addListener('resume', () => syncHealth())
   listen(router).catch(() => {})
+  openLinks(App, router).catch(() => {})
   watch(() => session.token, async (signedIn) => signedIn && (await checkHealth()) === 'on' && syncHealth(), { immediate: true })
 }

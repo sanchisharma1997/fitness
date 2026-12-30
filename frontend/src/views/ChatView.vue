@@ -19,6 +19,7 @@ let typingTimer = null
 let streakPoll = null
 
 const myId = computed(() => session.user?.id)
+const platesLeft = computed(() => (streak.value ? streak.value.today.need_photos - streak.value.today.photos : 0))
 const runner = computed(() => ['owner', 'captain'].includes(group.value?.my_role))
 
 async function loadStreak() {
@@ -102,8 +103,8 @@ const check = (m, what, done) => attempt(async () => {
         <b v-if="streak.today.met">✅ Today's group streak is in! Keep it going tomorrow.</b>
         <template v-else>
           <span>{{ streak.today.kind === 'challenge' ? '✅' : '💧' }} <b>{{ streak.today.pct }}%</b>/{{ streak.today.need_pct }}%</span>
-          <span>📸 <b>{{ streak.today.photos }}</b>/{{ streak.today.people }} plates</span>
-          <span class="text-truncate">{{ streak.today.missing.length ? 'Waiting for ' + streak.today.missing.map((p) => (p.id === myId ? 'you' : p.name)).join(', ') : 'All plates in!' }}</span>
+          <span>📸 <b>{{ streak.today.photos }}</b>/{{ streak.today.need_photos }} plates</span>
+          <span class="text-truncate">{{ platesLeft > 0 ? `${platesLeft} more plate${platesLeft === 1 ? '' : 's'} needed` : 'Enough plates in!' }}</span>
         </template>
       </div>
     </template>

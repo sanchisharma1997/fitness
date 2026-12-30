@@ -90,11 +90,11 @@ const canStart = () => choice.value?.program && (choice.value.program !== 'custo
           </div>
           <div class="bar"><div class="fill" :style="{ width: Math.min(100, (streak.today.pct / streak.today.need_pct) * 100) + '%' }" :class="{ ok: streak.today.pct >= streak.today.need_pct }" /></div>
         </div>
-        <div class="mt-3 text-body-2">📸 Everyone shares a meal photo in the chat: <b>{{ streak.today.photos }}/{{ streak.today.people }}</b></div>
+        <div class="mt-3 text-body-2">📸 Meal photos in the chat: <b>{{ streak.today.photos }} of {{ streak.today.need_photos }}</b><template v-if="streak.today.people > 1"> (half the group is enough)</template></div>
         <div class="d-flex flex-wrap ga-2 mt-2">
           <div v-for="p in people" :key="p.id" class="who" :class="{ done: !streak.today.missing.some((m) => m.id === p.id) }">
             <v-avatar :color="p.color" size="34"><v-img v-if="p.picture" :src="p.picture" referrerpolicy="no-referrer" /><span v-else class="text-white font-weight-bold">{{ p.name[0].toUpperCase() }}</span></v-avatar>
-            <span class="tick">{{ streak.today.missing.some((m) => m.id === p.id) ? '⏳' : '✅' }}</span>
+            <span v-if="!streak.today.missing.some((m) => m.id === p.id)" class="tick">✅</span>
           </div>
         </div>
         <v-btn :to="`/groups/${groupId}/chat`" size="small" variant="tonal" color="secondary" prepend-icon="mdi-camera" class="mt-3">Share my plate</v-btn>

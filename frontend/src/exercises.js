@@ -1,0 +1,78 @@
+// How to do each exercise the app suggests (workout_library.EXERCISES): what it works, the steps, and the poses for
+// the moving drawing (figure.js). Written and drawn for this app, so there are no licences to follow.
+const stand = { torso: -90, leg: [90, 90], arm: [90, 86] }
+const lie = { hip: [66, 78], torso: 180, leg: [15, 90] }
+const bench = [{ k: 'line', a: [20, 87], b: [74, 87] }, { k: 'line', a: [28, 87], b: [28, 110], w: 3 }, { k: 'line', a: [66, 87], b: [66, 110], w: 3 }]
+const bar = { k: 'bar', at: 'hand' }
+const dumb = { k: 'dumb', at: 'hand' }
+const lift = { foot: [56, 108], torso: -25, leg: [20, 105], arm: [100, 100] } // hands on a bar on the floor
+const hinge = { foot: [56, 108], torso: -8, leg: [65, 92], arm: [112, 112] }
+
+export const EXERCISES = {
+  'Back squat': { works: 'Thighs, bottom, core', steps: ['Rest the bar across your upper back, feet shoulder-width apart.', 'Sit down and back until your thighs are about level with the floor.', 'Push through your whole foot to stand up.'], tip: 'Keep your heels down and your knees pointing the same way as your toes.',
+    gear: [{ k: 'bar', at: 'neck', off: [-6, 5], r: 9 }], poses: [{ foot: [56, 108], torso: -87, leg: [90, 90], arm: [115, -70] }, { foot: [56, 108], torso: -58, leg: [5, 112], arm: [125, -50] }] },
+  'Front squat': { works: 'Front of thighs, core, upper back', steps: ['Hold the bar on the front of your shoulders with your elbows high.', 'Sit straight down, chest up.', 'Drive up without letting your elbows drop.'], tip: "If your wrists hurt, cross your arms over the bar instead.",
+    gear: [{ k: 'bar', at: 'neck', off: [8, 5], r: 9 }], poses: [{ foot: [56, 108], torso: -89, leg: [90, 90], arm: [5, -165] }, { foot: [56, 108], torso: -72, leg: [5, 118], arm: [5, -160] }] },
+  'Goblet squat': { works: 'Thighs, bottom, core', steps: ['Hold one weight against your chest with both hands.', 'Sit down between your knees.', 'Stand up tall.'], tip: 'A good first squat: the weight in front helps you keep your balance.',
+    gear: [{ k: 'dumb', at: 'hand' }], poses: [{ foot: [56, 108], torso: -89, leg: [90, 90], arm: [75, -25] }, { foot: [56, 108], torso: -70, leg: [8, 118], arm: [75, -25] }] },
+  'Leg press': { works: 'Thighs, bottom', steps: ['Sit back with your feet in the middle of the plate.', 'Bend your knees towards your chest until your lower back wants to lift.', 'Press the plate away without locking your knees.'], tip: 'Keep your hips and lower back on the seat.',
+    gear: [{ k: 'pad' }, { k: 'push', at: 'foot', off: [4, -2], deg: -25 }], poses: [{ hip: [48, 92], torso: 222, leg: [-26, -28], toe: -115, arm: [55, 20] }, { hip: [48, 92], torso: 222, leg: [-80, 8], toe: -115, arm: [55, 20] }] },
+  Lunges: { works: 'Thighs, bottom, balance', steps: ['Take a long step forward.', 'Lower your back knee until it almost touches the floor.', 'Push off your front foot to come back, then change legs.'], tip: 'Keep your body upright and your front heel down.',
+    gear: [], poses: [{ foot: [60, 108], torso: -90, leg: [90, 90], leg2: [90, 90], arm: [90, 86], toe2: 0 }, { foot: [76, 108], torso: -88, leg: [6, 90], leg2: [98, 174], arm: [92, 80], toe2: 60 }] },
+  'Bulgarian split squat': { works: 'Thighs, bottom, balance', steps: ['Rest the top of your back foot on a bench behind you.', 'Lower straight down on your front leg.', 'Push up through your front heel.'], tip: 'If your front knee feels squashed, move that foot further forward.',
+    gear: [dumb, { k: 'line', a: [12, 95], b: [38, 95] }, { k: 'line', a: [25, 95], b: [25, 111], w: 3 }], poses: [{ foot: [66, 108], torso: -88, leg: [85, 95], leg2: [112, 168], arm: [90, 88], toe2: 180 }, { foot: [66, 108], torso: -80, leg: [12, 100], leg2: [97, 208], arm: [92, 88], toe2: 180 }] },
+  Deadlift: { works: 'Back, bottom, back of thighs', steps: ['Stand with the bar over the middle of your feet and grip it.', 'Flatten your back, chest up, arms straight.', 'Push the floor away and stand tall, keeping the bar close to your legs.'], tip: 'If your back rounds, the weight is too heavy for today.',
+    gear: [{ ...bar, r: 13 }], poses: [lift, { ...stand, foot: [56, 108], arm: [88, 88] }] },
+  'Romanian deadlift': { works: 'Back of thighs, bottom, lower back', steps: ['Stand tall holding the bar, knees slightly bent.', 'Push your hips back and slide the bar down your thighs.', 'Stop when you feel a stretch, then bring your hips forward.'], tip: 'Your knees hardly move: this one is all hips.',
+    gear: [bar], poses: [{ ...stand, foot: [56, 108], arm: [85, 88] }, hinge] },
+  'Hip thrust': { works: 'Bottom, back of thighs', steps: ['Lean your upper back on a bench, bar over your hips, feet flat.', 'Push your hips up until your body is level.', 'Squeeze for a second, then lower.'], tip: 'Use a pad or towel under the bar and keep your chin tucked.',
+    gear: [{ k: 'line', a: [8, 90], b: [36, 90], w: 8 }, { k: 'line', a: [22, 92], b: [22, 111], w: 3 }, { k: 'bar', at: 'hip', off: [2, -9], r: 9 }], poses: [{ foot: [84, 108], torso: 210, head: 225, leg: [-40, 90], arm: [18, 30] }, { foot: [84, 108], torso: 180, head: 215, leg: [0, 90], arm: [-12, 8] }] },
+  'Leg curl': { works: 'Back of thighs', steps: ['Lie face down with the pad just above your heels.', 'Bend your knees and pull the pad towards your bottom.', 'Let it down slowly.'], tip: "Keep your hips pressed down so your back doesn't do the work.",
+    gear: [{ k: 'line', a: [20, 86], b: [82, 86] }, { k: 'line', a: [50, 86], b: [50, 111], w: 3 }, { k: 'bar', at: 'foot', off: [0, -6], r: 4 }], poses: [{ hip: [56, 78], torso: 180, leg: [0, 2], toe: 80, arm: [70, 150] }, { hip: [56, 78], torso: 180, leg: [0, -100], toe: -20, arm: [70, 150] }] },
+  'Leg extension': { works: 'Front of thighs', steps: ['Sit with the pad on your shins, just above your feet.', 'Straighten your legs.', 'Lower slowly, without letting the weight drop.'], tip: 'Go light if your knees complain.',
+    gear: [{ k: 'line', a: [32, 82], b: [62, 82] }, { k: 'line', a: [34, 40], b: [34, 82] }, { k: 'line', a: [46, 82], b: [46, 111], w: 3 }, { k: 'bar', at: 'foot', off: [3, -5], r: 4 }], poses: [{ hip: [42, 75], torso: -92, leg: [0, 95], arm: [80, 70] }, { hip: [42, 75], torso: -95, leg: [-2, 2], arm: [80, 70] }] },
+  'Calf raise': { works: 'Calves', steps: ['Stand with the front of your feet on a step.', 'Rise up onto your toes as high as you can.', 'Lower slowly until your heels are below the step.'], tip: 'Hold on to something for balance.',
+    gear: [{ k: 'line', a: [61, 107], b: [88, 107], w: 8 }], poses: [{ ...stand, foot: [56, 103], toe: -8 }, { ...stand, foot: [57, 93], toe: 48 }] },
+  'Bench press': { works: 'Chest, shoulders, back of arms', steps: ['Lie with your eyes under the bar, feet flat on the floor.', 'Lower the bar to the middle of your chest.', 'Press it up until your arms are straight.'], tip: 'Lifting heavy? Always have someone next to you.',
+    gear: [...bench, bar], poses: [{ ...lie, arm: [-88, -92] }, { ...lie, arm: [50, -95] }] },
+  'Incline press': { works: 'Upper chest, shoulders', steps: ['Set the bench to about 30 to 45 degrees.', 'Lower the weight to your upper chest.', 'Press straight up.'], tip: 'The steeper the bench, the more your shoulders do.',
+    gear: [{ k: 'pad' }, { k: 'line', a: [56, 92], b: [74, 92] }, { k: 'line', a: [56, 92], b: [56, 111], w: 3 }, bar], poses: [{ hip: [62, 84], torso: 222, leg: [5, 92], arm: [-88, -92] }, { hip: [62, 84], torso: 222, leg: [5, 92], arm: [70, -88] }] },
+  'Dumbbell press': { works: 'Chest, shoulders, back of arms', steps: ['Lie on a bench with a weight in each hand.', 'Lower them to the sides of your chest.', 'Press up until they almost meet.'], tip: 'Keep your wrists straight, above your elbows.',
+    gear: [...bench, dumb], poses: [{ ...lie, arm: [-88, -92] }, { ...lie, arm: [60, -95] }] },
+  'Push-ups': { works: 'Chest, shoulders, back of arms, core', steps: ['Hands a bit wider than your shoulders, body in one straight line.', 'Lower your chest almost to the floor.', 'Push back up.'], tip: 'Too hard? Put your knees down, or your hands on a bench.',
+    gear: [], poses: [{ hand: [84, 107], torso: -21, leg: [159, 159], toe: 70, arm: [90, 90] }, { hand: [84, 107], torso: -5, leg: [175, 175], toe: 80, arm: [200, 55] }] },
+  Dips: { works: 'Back of arms, chest, shoulders', steps: ['Hold yourself up on two bars with straight arms.', 'Lower until your elbows are at about a right angle.', 'Push back up.'], tip: "Don't go deeper than your shoulders like.",
+    gear: [{ k: 'line', a: [34, 66], b: [92, 66], w: 4 }, { k: 'line', a: [90, 66], b: [90, 111], w: 3 }], poses: [{ hand: [60, 63], torso: -86, leg: [95, 150], arm: [90, 90] }, { hand: [60, 63], torso: -72, leg: [100, 155], arm: [165, 82] }] },
+  'Overhead press': { works: 'Shoulders, back of arms, core', steps: ['Hold the bar at your collarbone, elbows just in front of it.', 'Press it straight up, moving your head back a little to let it pass.', 'Finish with the bar over the middle of your feet.'], tip: 'Tighten your bottom and tummy so your back stays straight.',
+    gear: [bar], poses: [{ ...stand, foot: [58, 108], arm: [70, -62] }, { ...stand, foot: [58, 108], arm: [-84, -92] }] },
+  'Lateral raise': { works: 'Sides of the shoulders', steps: ['Stand with a light weight in each hand.', 'Lift your arms out to the sides until they are level with your shoulders.', 'Lower slowly.'], tip: "Go lighter than you think, and don't swing.",
+    front: true, gear: [dumb], poses: [{ ...stand, foot: [60, 107], arm: [80, 86] }, { ...stand, foot: [60, 107], arm: [2, -4] }] },
+  'Pull-ups': { works: 'Back, front of arms', steps: ['Hang from a bar with your palms facing away.', 'Pull your chest towards the bar.', 'Lower all the way down.'], tip: 'Can\'t do one yet? Use a band, or jump up and lower yourself slowly.',
+    front: true, gear: [{ k: 'line', a: [14, 2], b: [106, 2], w: 4 }], poses: [{ neck: [60, 28], torso: -90, leg: [92, 96], arm: [-62, -66] }, { neck: [60, 8], torso: -90, leg: [92, 100], arm: [38, -88] }] },
+  'Lat pulldown': { works: 'Back, front of arms', steps: ['Sit with your thighs under the pad and grip the bar wide.', 'Pull the bar down to the top of your chest.', 'Let it rise slowly until your arms are straight.'], tip: 'Pull with your elbows, not your hands.',
+    gear: [{ k: 'cable', at: 'hand', from: [62, -13] }, { k: 'grip', at: 'hand' }, { k: 'line', a: [36, 87], b: [64, 87] }, { k: 'line', a: [50, 87], b: [50, 111], w: 3 }], poses: [{ hip: [50, 80], torso: -92, leg: [2, 90], arm: [-78, -80] }, { hip: [50, 80], torso: -102, leg: [2, 90], arm: [68, -72] }] },
+  'Barbell row': { works: 'Back, front of arms', steps: ['Bend at the hips with a flat back, bar hanging down.', 'Pull the bar to your tummy.', 'Lower it with control.'], tip: 'Keep still: only your arms should move.',
+    gear: [bar], poses: [{ foot: [50, 108], torso: -22, leg: [65, 96], arm: [92, 90] }, { foot: [50, 108], torso: -22, leg: [65, 96], arm: [168, 82] }] },
+  'Dumbbell row': { works: 'Back, front of arms', steps: ['Put one hand on a bench and keep your back flat.', 'Pull the weight up to your hip.', 'Lower it until your arm is straight.'], tip: "Don't twist your body to get it up.",
+    gear: [{ k: 'line', a: [68, 92], b: [112, 92] }, { k: 'line', a: [92, 92], b: [92, 111], w: 3 }, dumb], poses: [{ foot: [44, 108], torso: -10, leg: [66, 96], arm: [96, 90], arm2: [72, 78] }, { foot: [44, 108], torso: -10, leg: [66, 96], arm: [178, 88], arm2: [72, 78] }] },
+  'Face pull': { works: 'Back of shoulders, upper back', steps: ['Set the cable at face height and hold the rope with both hands.', 'Pull it towards your face, elbows high and wide.', 'Let it go back slowly.'], tip: 'Go light. This one is for healthy shoulders, not big numbers.',
+    gear: [{ k: 'cable', at: 'hand', from: [114, 24] }, { k: 'line', a: [115, -8], b: [115, 111], w: 4 }, { k: 'grip', at: 'hand' }], poses: [{ ...stand, foot: [42, 108], arm: [0, -4] }, { ...stand, torso: -93, foot: [42, 108], arm: [168, -28] }] },
+  'Biceps curl': { works: 'Front of arms', steps: ['Stand with your arms down and palms facing forward.', 'Bend your elbows and bring the weight up.', 'Lower it slowly.'], tip: 'Keep your elbows by your sides and your back still.',
+    gear: [dumb], poses: [{ ...stand, foot: [56, 108], arm: [94, 80] }, { ...stand, foot: [56, 108], arm: [88, -52] }] },
+  'Triceps pushdown': { works: 'Back of arms', steps: ['Hold the cable bar with your elbows by your sides.', 'Push down until your arms are straight.', 'Let it come up until your forearms are level.'], tip: 'Only your forearms move.',
+    gear: [{ k: 'cable', at: 'hand', from: [72, -13] }, { k: 'grip', at: 'hand' }], poses: [{ foot: [50, 108], torso: -84, leg: [88, 92], arm: [92, -15] }, { foot: [50, 108], torso: -84, leg: [88, 92], arm: [90, 70] }] },
+  'Kettlebell swing': { works: 'Bottom, back of thighs, core, heart', steps: ['Swing the kettlebell back between your legs, hips back, back flat.', 'Snap your hips forward so it floats up to chest height.', 'Let it fall back and repeat.'], tip: "It's a hip snap, not a squat, and your arms don't lift.",
+    gear: [{ k: 'bell', at: 'hand' }], poses: [{ foot: [58, 108], torso: -22, leg: [55, 98], arm: [128, 132] }, { ...stand, torso: -92, foot: [58, 108], arm: [4, 0] }] },
+  'Clean and jerk': { works: 'Whole body, power', steps: ['Pull the bar from the floor with a flat back.', 'Jump it up and catch it on your shoulders.', 'Dip your knees and drive it overhead.'], tip: 'Learn this with a coach and an empty bar first.',
+    gear: [{ ...bar, r: 13 }], poses: [lift, { foot: [56, 108], torso: -84, leg: [70, 100], arm: [25, -145] }, { ...stand, foot: [56, 108], arm: [-86, -91] }] },
+  Snatch: { works: 'Whole body, power, balance', steps: ['Grip the bar wide and pull it from the floor.', 'Jump it up and drop under it with straight arms.', 'Stand up with the bar overhead.'], tip: 'Learn this with a coach and an empty bar first.',
+    gear: [{ ...bar, r: 13 }], poses: [lift, { foot: [56, 108], torso: -74, leg: [18, 116], arm: [-94, -96] }, { ...stand, foot: [56, 108], arm: [-88, -91] }] },
+  Crunches: { works: 'Tummy', steps: ['Lie on your back with your knees bent.', 'Curl your shoulders off the floor.', 'Lower slowly.'], tip: "Don't pull on your neck. Look at the ceiling.",
+    gear: [], poses: [{ hip: [58, 105], torso: 180, leg: [-55, 60], toe: 0, arm: [-105, 130] }, { hip: [58, 105], torso: 208, head: 222, leg: [-55, 60], toe: 0, arm: [-75, 165] }] },
+  'Hanging leg raise': { works: 'Tummy, grip', steps: ['Hang from a bar.', 'Lift your legs until they are level with your hips.', 'Lower without swinging.'], tip: 'Too hard? Bend your knees and lift those.',
+    gear: [{ k: 'line', a: [28, -4], b: [84, -4], w: 4 }], poses: [{ hand: [52, -3], torso: -90, leg: [86, 112], toe: 70, arm: [270, 270] }, { hand: [52, -3], torso: -82, leg: [4, -2], toe: -40, arm: [270, 270] }] },
+  'Russian twist': { works: 'Sides of the tummy', steps: ['Sit leaning back a little, knees bent.', 'Turn your body and bring your hands to one side.', 'Turn to the other side.'], tip: 'Turn your chest, not only your arms.',
+    gear: [{ k: 'grip', at: 'hand' }], poses: [{ hip: [48, 103], torso: -112, leg: [-32, 42], toe: 0, arm: [58, 20] }, { hip: [48, 103], torso: -112, leg: [-32, 42], toe: 0, arm: [118, 150] }] },
+}
+const LOOKUP = Object.fromEntries(Object.keys(EXERCISES).map((n) => [n.toLowerCase(), n]))
+export const guideFor = (name) => LOOKUP[(name || '').trim().toLowerCase()] || null

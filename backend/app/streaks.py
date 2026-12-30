@@ -4,7 +4,8 @@ Group streak 🔥: a day counts when BOTH are true for the group that day:
   1. the group reaches at least 50% of its goal together
      - water groups: everyone's glasses added up vs everyone's daily targets added up
      - challenge groups: the average share of today's checklist ticked by those who joined
-  2. every member shared at least one meal photo in the group chat
+  2. at least half the members (rounded up) shared a meal photo in the group chat, so one busy or ill
+     person can't break it for everyone
 It's recorded the moment it happens (and announced in the chat).
 
 Squads can be spread over the world, so a day means each person's OWN day: Monday counts what everyone did
@@ -16,6 +17,7 @@ missed day. The app says a shield was used, never who missed.
 Personal streaks and shields are in scores.py. A challenge's own streak lives on the challenge board.
 """
 import logging
+import math
 from datetime import date, datetime, time, timedelta
 from typing import List, Optional
 
@@ -28,6 +30,7 @@ from .scores import walk
 
 log = logging.getLogger("streaks")
 GROUP_GOAL_SHARE = 0.5
+PHOTO_SHARE = 0.5
 
 
 def _shared_photo(db: Session, group: Group, people: List[User], day: date) -> set:
@@ -62,11 +65,12 @@ def today_status(db: Session, group: Group, day: date) -> dict:
         pct = min(1.0, sum(min(drank.get(u.id, 0), u.daily_target) for u in people) / target)
     shared = _shared_photo(db, group, people, day)
     missing = [u for u in people if u.id not in shared]
+    need = math.ceil(len(people) * PHOTO_SHARE)
     return {
         "day": day.isoformat(), "kind": kind, "pct": round(pct * 100), "need_pct": round(GROUP_GOAL_SHARE * 100),
-        "photos": len(people) - len(missing), "people": len(people),
+        "photos": len(shared), "need_photos": need, "people": len(people),
         "missing": [{"id": u.id, "name": (u.name.split() or ["Someone"])[0]} for u in missing],
-        "met": pct >= GROUP_GOAL_SHARE and not missing,
+        "met": pct >= GROUP_GOAL_SHARE and len(shared) >= need,
     }
 
 
@@ -99,8 +103,8 @@ def _check_day(db: Session, group: Group, day: date) -> None:
     run = group_run(db, group)
     n = run["current"]
     what = "ticked" if status["kind"] == "challenge" else "of the group goal"
-    text = (f"🔥 Group streak: {n} day{'s' if n != 1 else ''}! Everyone shared their plate and you hit "
-            f"{status['pct']}% {what} together.")
+    text = (f"🔥 Group streak: {n} day{'s' if n != 1 else ''}! You shared {status['photos']} plate{'s' if status['photos'] != 1 else ''} "
+            f"and hit {status['pct']}% {what} together.")
     if n in (3, 7, 14, 21, 30, 50, 75, 100):
         text += " That's a big one 🎉"
     if run["shields"] > group_run(db, group, without=day)["shields"]:

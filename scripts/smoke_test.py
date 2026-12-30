@@ -37,6 +37,8 @@ def call(method, path, **kwargs):
 page = call("GET", "/")
 assert "<div id=" in page.text, "the web page is missing"
 assert page.headers.get("cache-control") == "no-cache", "phones would keep an old copy of the page"
+links = call("GET", "/.well-known/assetlinks.json").json()
+assert links[0]["target"]["package_name"] == "com.fitnesssquad.app", "invite links would not open in the Android app"
 login = call("POST", "/api/auth/dev", json={"email": "admin@example.com", "name": "Admin", "timezone": "UTC"}).json()
 http.headers["Authorization"] = f"Bearer {login['token']}"
 call("GET", "/api/me")
@@ -91,6 +93,8 @@ assert streak["today"] == {"met": 4, "total": 6, "need": 4, "good": True} and st
 me = str(login["user"]["id"])
 seen = call("GET", f"/api/groups/{group}/streak").json()
 assert seen["members"][me] == 1 and seen["scores"][me] == {"met": 4, "total": 6, "good": True}, seen
+assert seen["today"]["need_photos"] == 1, seen
+assert http.get(BASE + "/api/me/food/barcode/123", timeout=20).status_code == 400, "a wrong barcode was looked up"
 assert call("GET", f"/api/groups/{group}").json()["scores"], "the group has no scores for the crown"
 assert call("GET", "/api/me/plan").json()["next"] is None
 badges = {b["key"]: b for b in call("GET", "/api/me/badges").json()["badges"]}

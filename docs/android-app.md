@@ -9,8 +9,12 @@ The app is the live website inside a [Capacitor 9](https://capacitorjs.com) shel
 - **Steps and workouts from Health Connect** (`@capgo/capacitor-health`), read only, each time the app opens or comes back
   to the screen. The rules against double counting are at the top of `backend/app/health_sync.py`.
 
-New people join on the website first: an invite link opens in the browser, not in the app. Once they have signed in
-there, the app lets them in with the same Google account.
+- **Invite links open in the app** (`/join/...` and `/invite/...`, Android App Links). The site vouches for the app in
+  `frontend/public/.well-known/assetlinks.json`, which holds the SHA-256 of all three Google Play signing keys. A new
+  signing key must be added there too. Someone who installs the app after getting a link pastes it on the sign-in page.
+- **Barcode scanning** (`barcode.js`, `BarcodeScanner.vue`) and **GPS runs** (`gps.js`, `RunTracker.vue`) are website
+  features that only need the app's camera and location permission, asked for on first use. GPS works while the app is
+  on the screen; there is no background location.
 
 The app loads the live site (`frontend/capacitor.config.js`), so website changes reach the app without a new release.
 A new app release is only needed when native parts change: a plugin, a permission, the icon or the Android version.
@@ -23,7 +27,7 @@ Where things are:
 | App helper (sign-in, notifications, Health Connect) | `frontend/src/phone.js` |
 | Health Connect card | `frontend/src/components/PhoneHealthCard.vue` |
 | Android project | `frontend/android/` (app ID `com.fitnesssquad.app`, can never change) |
-| Permissions | `frontend/android/app/src/main/AndroidManifest.xml`: only `READ_STEPS` and `READ_EXERCISE`; the plugin's other 45 health permissions and the advertising ID are removed |
+| Permissions | `frontend/android/app/src/main/AndroidManifest.xml`: camera, location, and from Health Connect only `READ_STEPS`, `READ_EXERCISE` and `READ_DISTANCE`; the plugin's other health permissions and the advertising ID are removed |
 | Offline page | `frontend/app-shell/offline.html` |
 | Icons | `python scripts/android-icons.py` makes them from `frontend/public/` |
 | Account deletion | `DELETE /api/me`, page `/delete-account` |
@@ -98,7 +102,8 @@ Google Play lists all three of its keys under Protected with Play > App signing.
   - Personal info: name, email address, user IDs (Google sign-in).
   - Health and fitness: health info (body details, food, sleep and what people log) and fitness info (steps, workouts).
   - Messages: other in-app messages (group and private chats).
-  - Photos (meal and chat photos).
+  - Photos (meal and chat photos). Barcode pictures never leave the phone.
+  - Location: **not collected**. GPS positions are used on the phone to add up a distance and never leave it.
   - App activity: other user-generated content (goals, plans).
   - Device or other IDs: the notification address of the phone.
 
@@ -110,6 +115,7 @@ Google Play lists all three of its keys under Protected with Play > App signing.
   is open."
 - `READ_EXERCISE`: "Adds the user's workouts (type, start and end time) to their private training log, so they don't
   have to type them. Workouts they already typed are not added twice."
+- `READ_DISTANCE`: "Shows how far the user's runs, walks and rides were in their private training log."
 - Nothing is written to Health Connect, no background or history access is requested, data isn't sold, used for ads or
   shared with other people. Groups only see how many daily goals someone met.
 

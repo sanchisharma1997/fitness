@@ -59,7 +59,11 @@
 
 	<!-- Taking a photo of a meal. Without this text iOS closes the app when the camera opens. -->
 	<key>NSCameraUsageDescription</key>
-	<string>Fitness Squad uses the camera when you take a photo of your meal or for a chat.</string>
+	<string>Fitness Squad uses the camera when you scan a food barcode or take a photo of your meal or for a chat.</string>
+
+	<!-- Measuring a run, only while the app is on the screen. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Fitness Squad uses your location to measure how far you run, walk or ride while you track it. Your route is never saved or sent.</string>
 
 	<!-- Google sign-in comes back to the app through this address (the iOS client ID, reversed). Set at build time. -->
 	<key>CFBundleURLTypes</key>

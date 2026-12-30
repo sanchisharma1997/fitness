@@ -68,7 +68,7 @@ class FoodIn(BaseModel):
     meal: Literal["breakfast", "lunch", "dinner", "snack"] = "snack"
     text: str = Field(..., min_length=1, max_length=500)
     items: List[FoodItemIn] = Field(..., min_length=1, max_length=30)
-    counted_by: Literal["list", "claude", "photo"] = "list"
+    counted_by: Literal["list", "claude", "photo", "barcode"] = "list"
 
 
 class ActivityIn(BaseModel):

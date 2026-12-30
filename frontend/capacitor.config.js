@@ -24,7 +24,8 @@ export default {
     errorPath: 'offline.html',
   },
   android: {
-    appendUserAgent: firebase ? 'FitnessSquadApp push' : 'FitnessSquadApp',
+    // "v2": this build may ask for the camera, location and Health Connect distances (phone.js)
+    appendUserAgent: `FitnessSquadApp v2${firebase ? ' push' : ''}`,
   },
   plugins: {
     SocialLogin: {

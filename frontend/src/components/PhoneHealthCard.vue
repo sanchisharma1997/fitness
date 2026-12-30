@@ -57,7 +57,21 @@ const iPhone = platform === 'ios'
         <v-btn v-if="!iPhone" variant="text" prepend-icon="mdi-cog-outline" @click="openHealthSettings">Health Connect settings</v-btn>
         <v-btn variant="text" @click="disconnectHealth">Stop</v-btn>
       </div>
+      <p v-if="health.noDistance" class="text-body-2 mt-3 mb-0">Runs and rides come in without their distance. <a href="#" @click.prevent="explain = true">Allow distance too</a></p>
     </template>
+    <details v-if="health.state !== 'none'" class="watch mt-3">
+      <summary>Do you wear a watch?</summary>
+      <ol v-if="iPhone">
+        <li>An Apple Watch needs nothing: its workouts are in Apple Health already.</li>
+        <li>For another watch, open its app (like Garmin Connect) and turn on sharing with Apple Health.</li>
+        <li>Come back here and tap Check now.</li>
+      </ol>
+      <ol v-else>
+        <li>Open your watch's own app on this phone, like Samsung Health, Garmin Connect, Mi Fitness, Oura or Strava.</li>
+        <li>Look for <b>Health Connect</b> in its settings and let it share exercise, distance and steps.</li>
+        <li>Come back here and tap {{ health.state === 'on' ? 'Check now' : 'Connect' }}. New workouts then come in by themselves.</li>
+      </ol>
+    </details>
     <v-alert v-if="health.error" type="warning" variant="tonal" density="compact" rounded="lg" class="mt-3">{{ health.error }}</v-alert>
 
     <v-dialog v-model="explain" max-width="440">
@@ -65,7 +79,7 @@ const iPhone = platform === 'ios'
         <h2 class="fun-title mb-3">What the app reads</h2>
         <ul class="what">
           <li><b>Steps</b>: how many you took each hour, for the last week.</li>
-          <li><b>Exercise sessions</b>: what kind of workout, when it started and ended<template v-if="iPhone">, and how far you went</template>.</li>
+          <li><b>Exercise sessions</b>: what kind of workout, when it started and ended, and how far you went.</li>
         </ul>
         <p class="text-body-2 mb-2">It only reads. It never writes anything to {{ healthName }}, and it doesn't read anything else, like your heart rate, weight or sleep.</p>
         <p class="text-body-2 mb-2">Your steps and workouts are private, like everything you log. Your groups never see them, only how many of your daily goals you met and your streak.</p>
@@ -81,6 +95,9 @@ const iPhone = platform === 'ios'
 
 <style scoped>
 .emo { font-size: 26px; }
+.watch summary { cursor: pointer; font-weight: 800; min-height: 32px; }
+.watch ol { padding-left: 1.3em; margin: 4px 0 0; font-size: 15px; }
+.watch li { margin-bottom: 4px; }
 .what { padding-left: 1.2em; margin: 0 0 12px; }
 .what li { margin-bottom: 6px; }
 </style>

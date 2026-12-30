@@ -1,11 +1,11 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, saveSession } from '../api'
 import { APP_NAME } from '../brand'
 import { phoneZone } from '../clock'
 import WiggleDrop from '../components/WiggleDrop.vue'
-import { inApp, phoneGoogleSignIn } from '../phone'
+import { inApp, inviteIn, phoneGoogleSignIn } from '../phone'
 
 const route = useRoute()
 const router = useRouter()
@@ -14,7 +14,19 @@ const busy = ref(false)
 const cfg = ref(null)
 const gbtn = ref(null)
 const dev = ref({ email: '', name: '' })
-const [, linkKind, joinToken = null] = String(route.query.next || '').match(/^\/(join|invite)\/([\w-]+)/) || []
+const link = computed(() => String(route.query.next || '').match(/^\/(join|invite)\/([\w-]+)/) || [])
+const linkKind = computed(() => link.value[1])
+const joinToken = computed(() => link.value[2] || null)
+// The link got lost on the way here, for instance after installing the app: paste it (or the whole message with it)
+const pasting = ref(false)
+const pasted = ref('')
+function usePasted() {
+  const next = inviteIn(pasted.value)
+  if (!next) return (error.value = "That doesn't look like an invite link. It has /invite/ or /join/ in it.")
+  error.value = ''
+  pasting.value = false
+  router.replace({ path: '/login', query: { next } })
+}
 const SQUAD = ['#ffb703', '#06b6a4', '#ffffff', '#e84393', '#7b61ff'] // the line-up, captain in the middle
 const HABITS = [
   { e: '🏋️', title: 'Train', text: '70 workouts, from gym and running to cricket nets, team sports and yoga. Go easy, regular or hardcore.' },
@@ -27,9 +39,9 @@ async function finish(path, body) {
   error.value = ''
   busy.value = true
   try {
-    const { token, user } = await api(path, { method: 'POST', body: { ...body, join_token: joinToken, timezone: phoneZone } })
+    const { token, user } = await api(path, { method: 'POST', body: { ...body, join_token: joinToken.value, timezone: phoneZone } })
     saveSession(token, user)
-    const next = linkKind === 'invite' ? '/' : String(route.query.next || '/')
+    const next = linkKind.value === 'invite' ? '/' : String(route.query.next || '/')
     // First time here? Start with a little about them, then carry on to where they were going.
     const me = await api('/me').catch(() => null)
     if (me && !me.has_health_profile) return router.replace({ path: '/health/setup', query: { first: '1', ...(next !== '/' ? { next } : {}) } })
@@ -131,6 +143,14 @@ onMounted(async () => {
         <v-alert v-if="error" type="warning" variant="tonal" class="mt-4" rounded="lg" icon="mdi-lock-outline">
           {{ error }}
         </v-alert>
+
+        <div v-if="!joinToken" class="text-center mt-4">
+          <v-btn v-if="!pasting" variant="text" prepend-icon="mdi-link-variant" @click="pasting = true">I have an invite link</v-btn>
+          <form v-else class="d-flex ga-2" @submit.prevent="usePasted">
+            <v-text-field v-model="pasted" label="Paste your invite link" autocomplete="off" autocapitalize="off" maxlength="600" hide-details autofocus />
+            <v-btn type="submit" color="secondary" height="48" :disabled="!pasted">Use it</v-btn>
+          </form>
+        </div>
 
         <v-expand-transition>
           <form v-if="cfg?.dev_login" class="mt-6" @submit.prevent="finish('/auth/dev', dev)">

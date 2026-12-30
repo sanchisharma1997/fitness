@@ -6,6 +6,8 @@ import { addDays, api, parseYmd } from '../api'
 import { loadTraining, time, training } from '../training'
 import BigDay from '../components/BigDay.vue'
 import DayWorkouts from '../components/DayWorkouts.vue'
+import ExerciseGuide from '../components/ExerciseGuide.vue'
+import RunTracker from '../components/RunTracker.vue'
 
 const route = useRoute()
 const day = ref('')
@@ -66,6 +68,11 @@ async function pause(on) {
   await change('/me/train/pause', { on })
   version.value++ // the day's list says "paused" too
 }
+function tracked(day_) {
+  day.value = day_
+  version.value++
+  loadWeek()
+}
 const maxLoad = computed(() => Math.max(1, ...(data.value?.load?.weeks || [])))
 const weekName = (i) => ['4 weeks ago', '3 weeks ago', '2 weeks ago', 'Week before', 'Last 7 days'][i]
 </script>
@@ -116,6 +123,10 @@ const weekName = (i) => ['4 weeks ago', '3 weeks ago', '2 weeks ago', 'Week befo
         <h2 class="fun-title mt-5 mb-3">{{ title }}</h2>
         <DayWorkouts :key="version" :day="day" :today="today" @changed="loadWeek" />
       </v-card>
+
+      <RunTracker @saved="tracked" />
+
+      <ExerciseGuide />
 
       <BigDay :key="`big-${version}`" />
 

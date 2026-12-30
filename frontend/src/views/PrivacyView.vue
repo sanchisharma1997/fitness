@@ -30,13 +30,14 @@ import { session } from '../api'
         <li>How far you've read in each chat, your reactions, and which chats you muted.</li>
         <li>If you turn notifications on: an address your browser, or Firebase in the phone app, gives us for that device. Signing out or turning them off removes it.</li>
         <li>In the phone app, if you connect Health Connect (Android) or Apple Health (iPhone): your steps and exercise sessions (see below).</li>
+        <li>If you track a run, walk, ride or hike with GPS: how far you went and how long it took. Your phone works that out itself. The places you pass are never saved and never leave your phone.</li>
       </ul>
 
       <h2 class="fun-title">Health Connect and Apple Health (phone app)</h2>
-      <p>If you choose to connect Health Connect on Android, or Apple Health on an iPhone, the app reads two things from it, only while you're using the app:</p>
+      <p>If you choose to connect Health Connect on Android, or Apple Health on an iPhone, the app reads these from it, only while you're using the app:</p>
       <ul>
         <li><b>Steps</b>: how many you took each hour, for the last 7 days.</li>
-        <li><b>Exercise sessions</b>: the kind of workout and when it started and ended, and on an iPhone how far you went, for the last 7 days.</li>
+        <li><b>Exercise sessions</b>: the kind of workout and when it started and ended, and how far you went, for the last 7 days.</li>
       </ul>
       <p>It never writes anything to them and never reads any other health data, such as heart rate, weight, sleep or location.</p>
       <p>What it's used for: filling in your daily steps and your workout log, so you don't have to type them, and counting them towards your own goals, score, streak and badges. If you typed more steps than your phone counted, your number stays, and a workout you already typed isn't added twice. If you ask the coach for a plan or a review of your day, it sees that day's steps and workouts like the rest of your log (see Anthropic below).</p>
@@ -58,6 +59,7 @@ import { session } from '../api'
       <ul>
         <li><b>Google</b> handles sign-in, hosts the app and its database in the European Union, sends our emails and supplies our fonts.</li>
         <li><b>Anthropic (Claude)</b> helps when you use a smart feature. To count a meal, write a plan, review your day or check a goal, it gets the text or photo you give it and the details it needs, such as your age, height, weight, food notes, training level, favourite workouts, whether your training is paused, the kind of match or event you're training for with its focus and how far away it is, or that day's log. Workout notes, weights lifted and records are not sent. In group chats, it checks each photo before others see it, and reads recent messages when the coach replies. Your email address is not sent.</li>
+        <li><b>Open Food Facts</b>, a free food database, gets the number when you scan a barcode, but nothing about you. The picture from your camera stays on your phone.</li>
         <li><b>Your browser's maker</b> (Google, Apple, Microsoft or Mozilla) delivers notifications if you turn them on. The text is scrambled so that only your device can read it.</li>
         <li><b>Google Firebase</b> delivers notifications to the phone app if you turn them on there. It gets the notification's title and text, such as who wrote and the start of the message, or how many glasses of water you've had, but nothing else about you.</li>
       </ul>
