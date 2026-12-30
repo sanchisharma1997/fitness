@@ -24,6 +24,7 @@
   "devDependencies": {
     "@capacitor/android": "9.2.1",
     "@capacitor/cli": "9.2.1",
+    "@capacitor/ios": "9.2.1",
     "@vitejs/plugin-vue": "^5.2.1",
     "vite": "^6.0.5",
     "vite-plugin-vuetify": "^2.0.4"
