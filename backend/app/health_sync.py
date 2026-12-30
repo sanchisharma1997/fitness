@@ -144,6 +144,21 @@ def _typed_bases(db: Session, user: User, day: date) -> set:
     return {KINDS[k].base for k in kinds if k in KINDS}
 
 
+def _distance(kind: str, metres: Optional[float]) -> dict:
+    return {"distance_km": round(metres / 1000, 2)} if metres and metres >= 10 and KINDS[kind].detail == "cardio" else {}
+
+
+def _late_distance(db: Session, user: User, workout_id: Optional[int], metres: Optional[float]):
+    """A watch can send how far you went after the workout itself, or you allow distances later. What you typed stays."""
+    row = db.get(Workout, workout_id) if workout_id and metres else None
+    if row is None or row.user_id != user.id or row.kind not in KINDS:
+        return
+    detail = json.loads(row.detail_json or "{}")
+    if "distance_km" not in detail and _distance(row.kind, metres):
+        row.detail_json = json.dumps({**detail, **_distance(row.kind, metres)})
+        db.commit()
+
+
 @router.post("/health-sync")
 def sync(body: SyncIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     today = user_today(user)
@@ -162,8 +177,9 @@ def sync(body: SyncIn, user: User = Depends(current_user), db: Session = Depends
 
     # ---- workouts: each one once ----
     added: List[Workout] = []
-    seen_keys = set(db.scalars(select(SyncedWorkout.source_hash).where(
-        SyncedWorkout.user_id == user.id, SyncedWorkout.source_hash.in_([_key(body.source, w.id) for w in body.workouts]))))
+    saved = dict(db.execute(select(SyncedWorkout.source_hash, SyncedWorkout.workout_id).where(
+        SyncedWorkout.user_id == user.id, SyncedWorkout.source_hash.in_([_key(body.source, w.id) for w in body.workouts]))).all())
+    seen_keys = set(saved)
     # The phone sends the whole week each time, so a second app's copy is always next to the one we already have
     sessions = [(_utc(w.start), _utc(w.end)) for w in body.workouts if _key(body.source, w.id) in seen_keys]
     for w in sorted(body.workouts, key=lambda w: w.start):
@@ -174,6 +190,7 @@ def sync(body: SyncIn, user: User = Depends(current_user), db: Session = Depends
             continue
         key = _key(body.source, w.id)
         if key in seen_keys:
+            _late_distance(db, user, saved.get(key), w.distance_m)
             continue
         seen_keys.add(key)
         copy = any(_same_session((start, end), s) for s in sessions)
@@ -184,8 +201,7 @@ def sync(body: SyncIn, user: User = Depends(current_user), db: Session = Depends
         total = db.scalar(select(Activity.workout_minutes).where(Activity.user_id == user.id, Activity.day == day)) or 0
         if not copy and KINDS[kind].base not in _typed_bases(db, user, day) and total + minutes <= 1440:
             tracking._upsert(db, Activity, {"user_id": user.id, "day": day}, {})
-            detail = {"distance_km": round(w.distance_m / 1000, 2)} if (
-                w.distance_m and KINDS[kind].detail == "cardio" and w.distance_m >= 10) else {}
+            detail = _distance(kind, w.distance_m)
             row = Workout(user_id=user.id, day=day, kind=kind, minutes=minutes, effort=None,
                           detail_json=json.dumps(detail), note=NOTE[body.source])
             db.add(row)

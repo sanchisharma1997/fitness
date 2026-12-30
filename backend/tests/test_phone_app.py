@@ -303,3 +303,17 @@ def test_a_synced_day_cant_go_past_the_daily_limits(new_person, today):
     more = [walk, hc("ride", day, 12, 600, "cycling"), hc("swim", day, 22, 600, "swimming")]
     assert [w["kind"] for w in p.post("/me/health-sync", {"workouts": more})["workouts"]] == ["cycle"]  # no room for 10 more
     assert p.get(f"/me/track/{day}")["activity"]["workout_minutes"] == 1200
+
+
+def test_a_distance_that_comes_later_is_filled_in_once(new_person, today):
+    p, other = new_person(), new_person()
+    day = today - timedelta(days=1)
+    p.post("/me/health-sync", {"workouts": [hc("run", day), hc("yoga", day, 18, 40, "yoga")]})
+    other.post("/me/health-sync", {"workouts": [hc("run", day)]})
+    assert all("distance_km" not in w for w in workouts_on(p, day))
+    out = p.post("/me/health-sync", {"workouts": [hc("run", day, distance_m=5200), hc("yoga", day, 18, 40, "yoga", distance_m=900)]})
+    assert out["workouts"] == []  # nothing new, so nothing is counted twice
+    p.post("/me/health-sync", {"workouts": [hc("run", day, distance_m=9900)]})  # what's there stays
+    assert [w.get("distance_km") for w in workouts_on(p, day)] == [5.2, None]
+    assert sum(w["minutes"] for w in workouts_on(p, day)) == 70
+    assert "distance_km" not in workouts_on(other, day)[0]

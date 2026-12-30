@@ -196,7 +196,7 @@ function weekAgoMidnight() {
   return new Date(now - sinceMidnight - 7 * 86400000)
 }
 
-// How far a run, walk or ride was, from the watch or app that recorded it. Asked once per workout.
+// How far a run, walk or ride was, from the watch or app that recorded it. Asked until there is one.
 const FAR = /walk|run|hik|cycl|bik|swim|row|wheel/i
 const distances = new Map()
 async function addDistance(Health, w) {
@@ -205,7 +205,8 @@ async function addDistance(Health, w) {
   if (!distances.has(id)) {
     try {
       const { samples } = await Health.queryAggregated({ dataType: 'distance', startDate: w.startDate, endDate: w.endDate, bucket: 'hour', aggregation: 'sum' })
-      distances.set(id, samples.reduce((sum, s) => sum + (s.value || 0), 0))
+      const metres = samples.reduce((sum, s) => sum + (s.value || 0), 0)
+      if (metres > 0) distances.set(id, metres) // none yet: a watch may send it later
     } catch {
       return // the workout still comes in, without its distance
     }

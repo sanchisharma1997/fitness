@@ -32,13 +32,14 @@ export class Distance {
   lift() { this.at = null } // after a pause: don't count the way to the new spot
   add({ lat, lon, accuracy, speed, time }) {
     if (!(accuracy <= GOOD)) return false
-    if (this.at && speed !== null && speed !== undefined && speed < 0.4) return true // the phone says you're standing still
     const p = { lat, lon, accuracy, time }
     if (!this.at) {
       this.at = p
       return true
     }
     const m = metresBetween(this.at, p)
+    // The phone says you're standing still. Some phones always say so, so a clear move still counts.
+    if (speed !== null && speed !== undefined && speed < 0.4 && m < Math.max(25, accuracy * 3)) return true
     const s = (time - this.at.time) / 1000
     if (s <= 0) return true
     if (m / s > this.most) {

@@ -82,6 +82,12 @@ hourly step totals with Apple's statistics query, which counts iPhone and Apple 
 applies the same rules as for Health Connect: a day's steps are the higher of typed and synced, never added, and the
 daily caps still apply. iPhones never say whether someone refused access: no data just means nothing synced.
 
+## Camera, location and invite links
+
+Barcode scanning and GPS runs are website features; `Info.plist` holds the texts iPhones show when they ask. Opening
+invite links in the iPhone app still needs an `apple-app-site-association` file with the Team ID and the Associated
+Domains capability. Until then people paste the link on the sign-in page.
+
 ## Debugging without a Mac
 
 - Most problems are in the website itself: reproduce them in Chrome on Windows, or in the Android app with
