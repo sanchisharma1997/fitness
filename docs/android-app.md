@@ -51,8 +51,9 @@ then Settings > System > Developer options > USB debugging on.
 | `google-services.json` | `frontend/android/app/` (git-ignored). Download it again from Firebase if lost. |
 | Cloud Run setting `FCM_PROJECT_ID` | the Firebase project ID. Not a secret, but the deploy doesn't set it. |
 
-No Firebase key file exists: Cloud Run's own identity `fitness-run@finhub-510316.iam.gserviceaccount.com` has the role
-**Firebase Cloud Messaging API Admin** in the Firebase project.
+No Firebase key file is needed: once the Firebase project exists, give Cloud Run's own identity
+`fitness-run@finhub-510316.iam.gserviceaccount.com` the role **Firebase Cloud Messaging API Admin** in it. Until then the app
+works without notifications.
 
 ## Google sign-in clients (project `finhub-510316`, Google Auth Platform > Clients)
 
