@@ -765,4 +765,5 @@ if STATIC_DIR.is_dir():
         file = (STATIC_DIR / path).resolve()
         if path and file.is_file() and file.is_relative_to(STATIC_DIR.resolve()):
             return FileResponse(file)
-        return FileResponse(STATIC_DIR / "index.html")
+        # Always ask for the newest page. Otherwise a phone that is offline shows an old copy instead of the app's offline page.
+        return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})

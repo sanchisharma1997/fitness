@@ -9,6 +9,7 @@ kind=${1:-debug}
 here=$(cd "$(dirname "$0")/.." && pwd)
 web="$here/frontend"
 export JAVA_HOME=${JAVA_HOME:-"/c/Program Files/Android/Android Studio/jbr"}
+export ANDROID_HOME=${ANDROID_HOME:-"$LOCALAPPDATA/Android/Sdk"}
 server=""
 [ "$kind" = test ] && server=http://localhost:8093
 

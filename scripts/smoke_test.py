@@ -34,7 +34,9 @@ def call(method, path, **kwargs):
     return r
 
 
-assert "<div id=" in call("GET", "/").text, "the web page is missing"
+page = call("GET", "/")
+assert "<div id=" in page.text, "the web page is missing"
+assert page.headers.get("cache-control") == "no-cache", "phones would keep an old copy of the page"
 login = call("POST", "/api/auth/dev", json={"email": "admin@example.com", "name": "Admin", "timezone": "UTC"}).json()
 http.headers["Authorization"] = f"Bearer {login['token']}"
 call("GET", "/api/me")

@@ -51,9 +51,8 @@ then Settings > System > Developer options > USB debugging on.
 | `google-services.json` | `frontend/android/app/` (git-ignored). Download it again from Firebase if lost. |
 | Cloud Run setting `FCM_PROJECT_ID` | the Firebase project ID. Not a secret, but the deploy doesn't set it. |
 
-No Firebase key file is needed: once the Firebase project exists, give Cloud Run's own identity
-`fitness-run@finhub-510316.iam.gserviceaccount.com` the role **Firebase Cloud Messaging API Admin** in it. Until then the app
-works without notifications.
+No Firebase key file is needed. The Firebase project is `abburi-f2ce1`; in it, Cloud Run's own identity
+`fitness-run@finhub-510316.iam.gserviceaccount.com` has the role **Firebase Cloud Messaging API Admin**.
 
 ## Google sign-in clients (project `finhub-510316`, Google Auth Platform > Clients)
 
@@ -61,8 +60,11 @@ One Android client per signing key, package `com.fitnesssquad.app`. The consent 
 other apps: never change them.
 
 - `Fitness Squad Android (debug)`: this computer's debug key, SHA-1 `EF:59:27:F5:6D:AC:A7:58:90:DD:DF:48:49:CA:4E:3C:4F:D6:66:7C`
-- Still to add: the upload key (shown when `android-make-key.ps1` finishes) and Google Play's app signing key
-  (Play Console > Test and release > App integrity > App signing).
+- `Fitness Squad Android (upload key)`: SHA-1 `30:25:16:5B:21:2E:85:77:BF:E0:B7:D9:5B:8B:1D:16:00:BA:94:57`
+- `Fitness Squad Android (Google Play key)`: SHA-1 `9B:4D:6A:19:95:2C:61:0C:EE:56:A2:53:8E:25:E9:09:F2:00:CD:77`
+- Google Play lists two more keys for this app (Play Console > Protected with Play > App signing), which may sign the app on
+  some phones: a "previous" key `69:4F:CD:7D:6B:BF:43:FE:29:C4:68:47:EC:71:12:E7:91:4A:0E:D1` and a post-quantum key
+  `FB:E5:8D:58:F9:19:CE:BC:9F:33:FF:E4:81:0F:1E:D0:D2:7C:1D:2E`. Each needs its own Android client too.
 
 ## Google Play: internal testing checklist
 
@@ -72,7 +74,7 @@ other apps: never change them.
 3. **Upload**: Test and release > Testing > Internal testing > Create release > upload `app-release.aab`.
    Add testers by email list (up to 100). They get a link to opt in, then install from Play.
    Raise `versionCode` in `frontend/android/app/build.gradle` for every upload.
-4. **Sign-in client for Play's key**: copy the SHA-1 from App integrity > App signing and add an Android client for it (above).
+4. **Sign-in client for Play's key**: copy the SHA-1s from Protected with Play > App signing and add an Android client for each (above).
    Without it, Google sign-in fails for anyone who installs from Play.
 5. **App content** (Policy and programs > App content):
    - Privacy policy: `https://fitness-410166582326.europe-west1.run.app/privacy`
