@@ -5,6 +5,7 @@ import { api, addDays, parseYmd } from '../api'
 import { chime } from '../fun'
 import { hourNow } from '../clock'
 import { shrink } from '../photo'
+import { inApp } from '../phone'
 import DayWorkouts from '../components/DayWorkouts.vue'
 
 const route = useRoute()
@@ -86,7 +87,7 @@ const counting = ref(false)
 const preview = ref(null)
 const saving = ref(false)
 
-const Speech = window.SpeechRecognition || window.webkitSpeechRecognition
+const Speech = !inApp && (window.SpeechRecognition || window.webkitSpeechRecognition) // the phone app has no microphone access: the keyboard's own dictation works
 const canSpeak = !!Speech && window.isSecureContext
 const listening = ref(false)
 let rec = null

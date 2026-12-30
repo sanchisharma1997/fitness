@@ -4,5 +4,14 @@ __pycache__/
 .venv/
 *.db
 .env
+# App signing and Firebase files: this repo is public
+*.jks
+*.keystore
+keystore.properties
+*.p8
+*.p12
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
 backend/static/
 .DS_Store

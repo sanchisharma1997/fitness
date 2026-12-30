@@ -8,18 +8,18 @@ Rules, so nothing counts twice and a synced day can't earn more than a typed one
     not the phone's), and a day's steps become the larger of what they typed and what the phone counted, never
     the sum. Capped like typed steps (150,000 a day).
   - Workouts: each one is added once, ever (synced_workouts remembers it, even after it's deleted, so a deleted
-    one never comes back). Skipped when they already typed the same kind of workout that day, or when it would
-    take the day past 24 hours. Shorter than 5 minutes is ignored; longer than 10 hours is cut to 10.
+    one never comes back). Skipped when they already typed the same kind of workout that day, when two apps on the
+    phone recorded the same session (a watch's app and Strava, say), or when it would take the day past 24 hours. Shorter than 5 minutes is ignored; longer than 10 hours is cut to 10.
   - Only the last week: older days are left alone.
 """
 import hashlib
 import json
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
-from typing import Dict, List, Literal, Optional
+from typing import Annotated, Dict, List, Literal, Optional, Tuple
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -79,16 +79,25 @@ FROM_PHONE = {
 OTHER = "home"
 
 
+def _sane(t: datetime) -> datetime:
+    if not 2000 <= t.year <= 2100:  # the very first and last years can't be moved to another time zone
+        raise ValueError("not a real time")
+    return t
+
+
+Moment = Annotated[AwareDatetime, AfterValidator(_sane)]  # always with its time zone, as the phone gives it
+
+
 class HourIn(BaseModel):
-    start: datetime  # with its time zone, as the phone gives it
+    start: Moment
     steps: int = Field(..., ge=0, le=MOST_STEPS)
 
 
 class PhoneWorkoutIn(BaseModel):
     id: str = Field(..., min_length=1, max_length=200)  # the health app's own id for it
     type: str = Field("other", max_length=60)
-    start: datetime
-    end: datetime
+    start: Moment
+    end: Moment
     distance_m: Optional[float] = Field(None, ge=0, le=500000, allow_inf_nan=False)
 
 
@@ -100,7 +109,17 @@ class SyncIn(BaseModel):
 
 def _utc(t: datetime) -> datetime:
     """Stored times are UTC without a zone (see reminders.local_day)."""
-    return t.astimezone(timezone.utc).replace(tzinfo=None) if t.tzinfo else t
+    return t.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _key(source: str, id: str) -> str:
+    return hashlib.sha256(f"{source}:{id}".encode()).hexdigest()
+
+
+def _same_session(a: Tuple[datetime, datetime], b: Tuple[datetime, datetime]) -> bool:
+    """Two records that share at least half of the shorter one are one workout, saved by two apps."""
+    shared = min(a[1], b[1]) - max(a[0], b[0])
+    return shared > timedelta(0) and shared * 2 >= min(a[1] - a[0], b[1] - b[0])
 
 
 def kind_for(phone_type: str) -> str:
@@ -143,20 +162,27 @@ def sync(body: SyncIn, user: User = Depends(current_user), db: Session = Depends
 
     # ---- workouts: each one once ----
     added: List[Workout] = []
+    seen_keys = set(db.scalars(select(SyncedWorkout.source_hash).where(
+        SyncedWorkout.user_id == user.id, SyncedWorkout.source_hash.in_([_key(body.source, w.id) for w in body.workouts]))))
+    # The phone sends the whole week each time, so a second app's copy is always next to the one we already have
+    sessions = [(_utc(w.start), _utc(w.end)) for w in body.workouts if _key(body.source, w.id) in seen_keys]
     for w in sorted(body.workouts, key=lambda w: w.start):
         start, end = _utc(w.start), _utc(w.end)
         day = local_day(user, start)
         minutes = round((end - start).total_seconds() / 60)
         if not (first <= day <= today) or minutes < SHORTEST:
             continue
-        key = hashlib.sha256(f"{body.source}:{w.id}".encode()).hexdigest()
-        if db.scalar(select(SyncedWorkout.id).where(SyncedWorkout.user_id == user.id, SyncedWorkout.source_hash == key)):
+        key = _key(body.source, w.id)
+        if key in seen_keys:
             continue
+        seen_keys.add(key)
+        copy = any(_same_session((start, end), s) for s in sessions)
+        sessions.append((start, end))
         kind = kind_for(w.type)
         minutes = min(minutes, LONGEST)
         seen = SyncedWorkout(user_id=user.id, source_hash=key, day=day)
         total = db.scalar(select(Activity.workout_minutes).where(Activity.user_id == user.id, Activity.day == day)) or 0
-        if KINDS[kind].base not in _typed_bases(db, user, day) and total + minutes <= 1440:
+        if not copy and KINDS[kind].base not in _typed_bases(db, user, day) and total + minutes <= 1440:
             tracking._upsert(db, Activity, {"user_id": user.id, "day": day}, {})
             detail = {"distance_km": round(w.distance_m / 1000, 2)} if (
                 w.distance_m and KINDS[kind].detail == "cardio" and w.distance_m >= 10) else {}

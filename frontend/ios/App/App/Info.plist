@@ -57,6 +57,10 @@
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Fitness Squad never saves anything to Apple Health. It only reads your steps and workouts.</string>
 
+	<!-- Taking a photo of a meal. Without this text iOS closes the app when the camera opens. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Fitness Squad uses the camera when you take a photo of your meal or for a chat.</string>
+
 	<!-- Google sign-in comes back to the app through this address (the iOS client ID, reversed). Set at build time. -->
 	<key>CFBundleURLTypes</key>
 	<array>

@@ -11,6 +11,7 @@ docker inspect fitness-android-localdb >/dev/null 2>&1 || {
     -e POSTGRES_USER=fs -e POSTGRES_PASSWORD=fs -e POSTGRES_DB=fs postgres:16-alpine >/dev/null
   sleep 6
 }
+docker start fitness-android-localdb >/dev/null  # it stops when the computer restarts
 docker rm -f fitness-android-app >/dev/null 2>&1 || true
 docker run -d --name fitness-android-app --network fitness-android-net -p 8093:8080 \
   -e DATABASE_URL=postgresql+psycopg://fs:fs@fitness-android-localdb:5432/fs \

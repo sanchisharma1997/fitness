@@ -36,6 +36,8 @@ The Apple Developer account is an **individual** one (US$99 a year; Apple shows 
    Developer settings > Fine-grained tokens > new token: only that repo, **Contents: Read and write**, 1 year.
 8. Google Cloud, project `finhub-510316` > APIs & Services > Credentials > Create credentials > OAuth client ID >
    **iOS**, bundle ID `com.fitnesssquad.app`. Note the client ID (`…apps.googleusercontent.com`). It isn't secret.
+   Put it in **two** places: the GitHub variable in step 9, and a Cloud Run setting `GOOGLE_IOS_CLIENT_ID` on the
+   `fitness` service (the deploy doesn't set it). Without the second one, the app says sign-in isn't set up for iPhones.
 9. GitHub secrets on this repo > Settings > Secrets and variables > Actions
    (collaborators can add repository secrets):
 

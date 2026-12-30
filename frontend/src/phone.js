@@ -1,13 +1,14 @@
-// What only the phone app can do (Android now, iPhone later): Google sign-in on the phone, notifications through
-// Firebase, and steps and workouts from Health Connect. On the website `inApp` is false, nothing here runs and the
+// What only the phone app can do (Android and iPhone): Google sign-in on the phone, notifications through
+// Firebase, and steps and workouts from Health Connect or Apple Health. On the website `inApp` is false, nothing here runs and the
 // plugins are never downloaded.
 import { reactive, watch } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { api, session } from './api'
-import { myZone } from './clock'
+import { myZone, todayYmd } from './clock'
 
 export const inApp = Capacitor.isNativePlatform()
 export const platform = Capacitor.getPlatform() // android | ios | web
+export const healthName = platform === 'ios' ? 'Apple Health' : 'Health Connect'
 
 // ---------- signing in ----------
 
@@ -16,10 +17,14 @@ export const platform = Capacitor.getPlatform() // android | ios | web
 let google = null
 
 // Google's own account picker on the phone. Gives the same kind of ID token the website's button does.
-export async function phoneGoogleSignIn(webClientId) {
+// An iPhone needs its own client ID as well. The token is still made out to the website's, so the server checks both alike.
+export async function phoneGoogleSignIn({ google_client_id: webClientId, google_ios_client_id: iOSClientId }) {
+  if (platform === 'ios' && !iOSClientId) throw new Error("Google sign-in isn't set up for iPhones yet.")
   const { SocialLogin } = await import('@capgo/capacitor-social-login')
   if (!google) {
-    await SocialLogin.initialize({ google: { webClientId, skipAuthOnlyAuthorizationAfterSignIn: true } })
+    await SocialLogin.initialize({ google: platform === 'ios'
+      ? { iOSClientId, iOSServerClientId: webClientId }
+      : { webClientId, skipAuthOnlyAuthorizationAfterSignIn: true } })
     google = { ready: true }
   }
   try {
@@ -124,13 +129,13 @@ export function phoneSignedOut(token) {
   health.state = health.state === 'none' ? 'none' : 'off'
 }
 
-// ---------- steps and workouts from Health Connect ----------
+// ---------- steps and workouts from Health Connect or Apple Health ----------
 
-const HEALTH = 'fs-health-on' // they connected Health Connect in this app
+const HEALTH = 'fs-health-on' // they connected it in this app
 const READ = ['steps', 'workouts'] // only these; the app never writes anything
 const healthModule = () => import('@capgo/capacitor-health')
 
-// unknown | none (no Health Connect on this phone) | off | on
+// unknown | none (no health app on this phone) | off | on
 export const health = reactive({ state: 'unknown', busy: false, error: '', last: null })
 
 export async function checkHealth() {
@@ -160,7 +165,7 @@ export async function connectHealth() {
     localStorage.setItem(HEALTH, '1')
     health.state = 'on'
   } catch {
-    health.error = "Health Connect didn't open. Check that it's installed and up to date."
+    health.error = `${healthName} didn't open. Check that it's installed and up to date.`
   } finally {
     health.busy = false
   }
@@ -197,13 +202,20 @@ export function syncHealth() {
     health.error = ''
     try {
       const { Health } = await healthModule()
+      // They can allow one and not the other, and change their mind later: only ask for what's allowed now
+      const { readAuthorized: may = [] } = await Health.checkAuthorization({ read: READ })
+      if (!may.length) {
+        health.state = 'off'
+        return null
+      }
       const startDate = weekAgoMidnight().toISOString()
       const endDate = new Date().toISOString()
-      const { samples } = await Health.queryAggregated({ dataType: 'steps', startDate, endDate, bucket: 'hour', aggregation: 'sum' })
+      const { samples } = !may.includes('steps') ? { samples: [] }
+        : await Health.queryAggregated({ dataType: 'steps', startDate, endDate, bucket: 'hour', aggregation: 'sum' })
       const hours = samples.filter((s) => s.value > 0).map((s) => ({ start: s.startDate, steps: Math.round(s.value) }))
       const workouts = []
       let anchor
-      do {
+      if (may.includes('workouts')) do {
         const page = await Health.queryWorkouts({ startDate, endDate, limit: 50, ascending: true, anchor })
         workouts.push(...page.workouts)
         anchor = page.anchor
@@ -219,11 +231,11 @@ export function syncHealth() {
           })),
         },
       })
-      health.last = { at: new Date(), workouts: out.workouts.length, today: out.steps }
+      health.last = { at: new Date(), workouts: out.workouts.length, steps: out.steps[todayYmd()] ?? null }
       if (out.updated_days.length) window.dispatchEvent(new CustomEvent('health-synced', { detail: out }))
       return out
     } catch (e) {
-      health.error = e.message?.includes('Something') ? e.message : "Couldn't read Health Connect just now."
+      health.error = e.message?.includes('Something') ? e.message : `Couldn't read ${healthName} just now.`
       return null
     } finally {
       health.busy = false

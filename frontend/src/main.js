@@ -88,4 +88,4 @@ router.beforeEach((to) => {
 
 createApp(App).use(router).use(vuetify).mount('#app')
 startWaves()
-startPhoneApp(router) // only does something inside the Android app
+startPhoneApp(router) // only does something inside the phone app

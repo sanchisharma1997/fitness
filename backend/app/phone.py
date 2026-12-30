@@ -82,6 +82,7 @@ def send(device: dict, title: str, body: str, url: str, tag: str, auth: Optional
         "data": {"url": url},
         "android": {"priority": "high", "notification": {"tag": tag[:60], "channel_id": "news", "icon": "ic_stat_squad",
                                                          "color": "#1AA7EC"}},
+        "apns": {"headers": {"apns-collapse-id": tag[:60]}, "payload": {"aps": {"sound": "default"}}},  # iPhones
     }
     try:
         r = requests.post(f"https://fcm.googleapis.com/v1/projects/{FCM_PROJECT_ID}/messages:send",
@@ -135,8 +136,9 @@ def add_phone(body: AppDeviceIn, user: User = Depends(current_user), db: Session
         db.add(row)
     row.user_id, row.platform = user.id, body.platform  # a shared phone: the last person wins
     db.commit()
-    mine = db.scalars(select(AppDevice).where(AppDevice.user_id == user.id).order_by(AppDevice.id.desc())).all()
-    for old in mine[MAX_DEVICES:]:
+    others = db.scalars(select(AppDevice).where(AppDevice.user_id == user.id, AppDevice.id != row.id)
+                        .order_by(AppDevice.id.desc())).all()
+    for old in others[MAX_DEVICES - 1:]:  # never the phone in their hand
         db.delete(old)
     db.commit()
     return {"ok": True, "sending": on()}

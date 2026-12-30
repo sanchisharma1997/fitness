@@ -45,10 +45,10 @@ async function remove() {
         <h2 class="fun-title mb-2">What gets deleted</h2>
         <ul class="list mb-4">
           <li>Your profile, settings and sign-in.</li>
-          <li>Everything you logged: water, food, steps, workouts, sleep, vitamins, body details, goals, plans and badges, including what came from Health Connect.</li>
-          <li>Your messages and photos in groups and private chats, your friends, and the devices that get your notifications.</li>
+          <li>Everything you logged: water, food, steps, workouts, sleep, vitamins, body details, goals, plans and badges, including what came from Health Connect or Apple Health.</li>
+          <li>Your messages and photos in groups and private chats, the coach's replies to them, invites sent to your email address, your friends, and the devices that get your notifications.</li>
         </ul>
-        <p class="mb-4">Groups you started pass to a captain or another member, so your squad keeps going. It happens straight away and can't be undone. Nothing is kept afterwards.</p>
+        <p class="mb-4">Groups you started pass to a captain or another member, so your squad keeps going. It happens straight away and can't be undone. A message the coach wrote to a whole group may still mention your first name.</p>
 
         <template v-if="session.token">
           <p class="font-weight-bold mb-2">Signed in as {{ session.user?.email }}. Type <code>delete</code> to confirm.</p>

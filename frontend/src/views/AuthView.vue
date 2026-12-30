@@ -57,7 +57,7 @@ function loadGoogle() {
 async function phoneSignIn() {
   error.value = ''
   try {
-    const credential = await phoneGoogleSignIn(cfg.value.google_client_id)
+    const credential = await phoneGoogleSignIn(cfg.value)
     if (credential) await finish('/auth/google', { credential })
   } catch (e) {
     error.value = e.message

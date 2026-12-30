@@ -23,6 +23,10 @@ if [ "$kind" = release ]; then
   [ -f "${FS_KEYSTORE_PROPERTIES:-$HOME/fitness-squad-keys/keystore.properties}" ] || { echo "No upload key: run scripts/android-make-key.ps1"; exit 1; }
 fi
 
+if [ "$kind" = test ]; then  # the offline page's button must not take a test build to the live site
+  sed -i "s#https://fitness-410166582326.europe-west1.run.app/#$server/#" "$web/android/app/src/main/assets/public/offline.html"
+fi
+
 cd "$web/android"
 if [ "$kind" = release ]; then
   ./gradlew -q bundleRelease

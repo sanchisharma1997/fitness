@@ -14,7 +14,15 @@ os.environ.update(DEV_LOGIN="1", ADMIN_EMAILS="boss@example.com", SECRET_KEY="te
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from sqlalchemy import event  # noqa: E402
+
+from app.db import engine  # noqa: E402
 from app.main import app  # noqa: E402
+
+if engine.dialect.name == "sqlite":  # delete what belongs to a deleted row, as Postgres and MySQL do
+    @event.listens_for(engine, "connect")
+    def _enforce_links(connection, _record):
+        connection.execute("PRAGMA foreign_keys=ON")
 
 
 class Person:

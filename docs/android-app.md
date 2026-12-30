@@ -9,6 +9,9 @@ The app is the live website inside a [Capacitor 9](https://capacitorjs.com) shel
 - **Steps and workouts from Health Connect** (`@capgo/capacitor-health`), read only, each time the app opens or comes back
   to the screen. The rules against double counting are at the top of `backend/app/health_sync.py`.
 
+New people join on the website first: an invite link opens in the browser, not in the app. Once they have signed in
+there, the app lets them in with the same Google account.
+
 The app loads the live site (`frontend/capacitor.config.js`), so website changes reach the app without a new release.
 A new app release is only needed when native parts change: a plugin, a permission, the icon or the Android version.
 If a change needs a plugin the installed app doesn't have yet, check `Capacitor.isPluginAvailable()` first.
@@ -106,7 +109,6 @@ other apps: never change them.
 - Nothing is written to Health Connect, no background or history access is requested, data isn't sold, used for ads or
   shared with other people. Groups only see how many daily goals someone met.
 
-## Later: iPhone
+## iPhone
 
-`npx cap add ios` on a Mac. Then: an iOS OAuth client (`iOSClientId`), HealthKit (the same plugin, `source: apple_health`
-is already accepted by the server), Apple push through Firebase, and Sign in with Apple if Apple's review asks for it.
+The iPhone app shares all of this: see [ios-app.md](ios-app.md).

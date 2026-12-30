@@ -84,6 +84,11 @@ def _settings(g: Goal) -> dict:
     return json.loads(g.settings_json or "{}")
 
 
+def linked_group_id(g: Goal) -> Optional[int]:
+    """The group whose challenge this goal belongs to, even if they have left it since."""
+    return _settings(g).get("group_id")
+
+
 def _status(g: Goal, today: date) -> dict:
     s = _settings(g)
     if g.program == "pregnancy" and s.get("lmp"):

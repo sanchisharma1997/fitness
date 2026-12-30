@@ -19,12 +19,12 @@ from sqlalchemy.orm import Session
 
 from . import badges, health_sync, inbox, mailer, matches, people, phone, push, scores, workouts
 from .brand import APP_NAME
-from .auth import ADMIN_EMAILS, DEV_LOGIN, GOOGLE_CLIENT_ID, current_user, make_token, require_admin, verify_google_credential
+from .auth import ADMIN_EMAILS, DEV_LOGIN, GOOGLE_CLIENT_ID, GOOGLE_IOS_CLIENT_ID, current_user, make_token, require_admin, verify_google_credential
 from .db import Base, engine, get_db
 from .facts import FACTS, fact_for
 from .chat import router as chat_router, send_group_nudges
 from .coach import router as coach_router
-from .goals import router as goals_router
+from .goals import linked_group_id, router as goals_router
 from .social import router as social_router
 from .tracking import router as tracking_router
 from .health import router as health_router
@@ -283,7 +283,7 @@ def intake_out(i: Intake) -> dict:
 
 @app.get("/api/config")
 def config():
-    return {"google_client_id": GOOGLE_CLIENT_ID, "dev_login": DEV_LOGIN}
+    return {"google_client_id": GOOGLE_CLIENT_ID, "google_ios_client_id": GOOGLE_IOS_CLIENT_ID, "dev_login": DEV_LOGIN}
 
 
 def valid_zone(name: Optional[str]) -> Optional[str]:
@@ -415,9 +415,8 @@ def test_reminder(user: User = Depends(current_user), db: Session = Depends(get_
     db.commit()
     from .coach import todays_move
     from .reminders import _remind
-    to_phone = phone.has_device(db, user.id)  # people with the app get it there instead of an email
-    sent = _remind(db, user, today.glasses if today else 0, fact, todays_move(db, user))
-    return {"sent": sent, "phone": to_phone}
+    how = _remind(db, user, today.glasses if today else 0, fact, todays_move(db, user))
+    return {"sent": bool(how), "phone": how == "phone"}
 
 
 @app.get("/api/facts")
@@ -682,6 +681,7 @@ def delete_me(body: DeleteMeIn, user: User = Depends(current_user), db: Session 
 
 def remove_person(db: Session, target: User) -> None:
     """Remove someone and everything that's theirs. Groups they own pass to a captain or another member."""
+    first = (target.name.split() or ["Someone"])[0]
     own_link = db.get(InviteLink, target.id)
     if own_link:
         db.delete(own_link)
@@ -694,10 +694,16 @@ def remove_person(db: Session, target: User) -> None:
                 db.delete(m.group)
     for inv in db.scalars(select(Invite).where(Invite.invited_by == target.id)):
         inv.invited_by = None
+    for inv in db.scalars(select(Invite).where(Invite.email == target.email)):
+        db.delete(inv)  # it holds their email address, and would let them back in
     for f in db.scalars(select(Friendship).where((Friendship.user_a == target.id) | (Friendship.user_b == target.id))):
         db.delete(f)
     for a in db.scalars(select(GroupArrival).where(GroupArrival.added_by == target.id)):
         a.added_by = None
+    # What the coach said back to them (about their meal photos, say)
+    theirs = select(ChatMessage.id).where(ChatMessage.user_id == target.id)
+    for msg in db.scalars(select(ChatMessage).where(ChatMessage.user_id.is_(None), ChatMessage.reply_to.in_(theirs))):
+        db.delete(msg)
     for msg in db.scalars(select(ChatMessage).where(ChatMessage.user_id == target.id)):
         for photo in db.scalars(select(ChatPhoto).where(ChatPhoto.message_id == msg.id)):
             db.delete(photo)
@@ -705,6 +711,10 @@ def remove_person(db: Session, target: User) -> None:
     for goal in db.scalars(select(Goal).where(Goal.user_id == target.id)):
         for gd in db.scalars(select(GoalDay).where(GoalDay.goal_id == goal.id)):
             db.delete(gd)
+        for cheer in db.scalars(select(ChatMessage).where(  # "Asha finished Day 5 of 75 in ..." in the challenge's group
+                ChatMessage.kind == "cheer", ChatMessage.group_id == linked_group_id(goal),
+                ChatMessage.text.contains(f" {first} ", autoescape=True), ChatMessage.text.contains(goal.title, autoescape=True))):
+            db.delete(cheer)
         db.delete(goal)
     for m in db.scalars(select(DirectMessage).where(DirectMessage.user_id == target.id)):
         db.delete(m)

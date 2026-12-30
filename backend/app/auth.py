@@ -21,6 +21,7 @@ from .models import APP_ADMIN, User
 
 SECRET_KEY = os.getenv("SECRET_KEY") or "dev-only-secret-change-me-in-production-please"
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
+GOOGLE_IOS_CLIENT_ID = os.getenv("GOOGLE_IOS_CLIENT_ID", "")  # only the iPhone app uses it. Not a secret.
 # Comma-separated Gmail addresses that are always admins
 ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
 # Local testing only: lets you "sign in" as any email without Google. Never set on Cloud Run.

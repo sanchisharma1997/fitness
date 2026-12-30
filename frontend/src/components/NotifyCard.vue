@@ -2,7 +2,7 @@
 // Turn notifications on or off for this device. With "gentle" it only shows up as an offer, and can be put away.
 import { computed, ref } from 'vue'
 import { push, turnOff, turnOn } from '../push'
-import { inApp } from '../phone'
+import { inApp, platform } from '../phone'
 
 const props = defineProps({ gentle: Boolean })
 const KEY = 'wiggle-no-notify-offer'
@@ -19,7 +19,7 @@ const WORDS = {
   install: 'On an iPhone or iPad, first add the app to your Home Screen: tap Share, then "Add to Home Screen". Open it from there and turn notifications on here.',
   none: "This browser can't show notifications from websites. Try Chrome, Edge, Firefox or Safari.",
 }
-if (inApp) WORDS.blocked = "They're switched off for this app. Open your phone's Settings, then Apps, Fitness Squad, Notifications, and allow them."
+if (inApp) WORDS.blocked = `They're switched off for this app. Open your phone's Settings, then ${platform === 'ios' ? '' : 'Apps, '}Fitness Squad, Notifications, and allow them.`
 </script>
 
 <template>

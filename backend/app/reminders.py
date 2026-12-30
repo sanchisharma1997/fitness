@@ -53,15 +53,15 @@ def is_due(user: User, now_utc: datetime) -> bool:
     return True
 
 
-def _remind(db: Session, user: User, glasses: int, fact: dict, move) -> bool:
-    """People with the phone app get a notification there instead of an email."""
+def _remind(db: Session, user: User, glasses: int, fact: dict, move) -> str:
+    """People with the phone app get a notification there instead of an email. Returns "phone", "email" or "" (neither)."""
     from . import phone
     if phone.has_device(db, user.id):
-        left = user.daily_target - glasses
+        left = max(user.daily_target - glasses, 0)
         text = f"You're at {glasses} of {user.daily_target} glasses, {left} to go. {fact['q']}"
         if phone.notify_one(db, user.id, "Time for some water 💧", text[:160], "/", "reminder"):
-            return True
-    return mailer.send_reminder(user.email, user.name, glasses, user.daily_target, fact, move)
+            return "phone"
+    return "email" if mailer.send_reminder(user.email, user.name, glasses, user.daily_target, fact, move) else ""
 
 
 def send_due_reminders(db: Session) -> int:
