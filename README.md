@@ -83,3 +83,9 @@ They use a throwaway SQLite file. To test on Postgres 16, like production, set `
 **Reminder timer** (also sends the daily group nudges): create a Cloud Scheduler job that runs every 5 minutes and sends `POST {APP_URL}/api/tasks/reminders` with header `X-Task-Key: <TASK_KEY>`.
 
 Tables are created automatically on first start.
+
+## Going back to an earlier version
+
+Undo the change with `git revert <commit>` and push it to `main`. That builds the earlier code and releases it with the current settings.
+
+Do not send traffic back to a Cloud Run revision made before the database moved on 30 December 2026: those revisions are still linked to the old database server.
