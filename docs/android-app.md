@@ -62,9 +62,10 @@ other apps: never change them.
 - `Fitness Squad Android (debug)`: this computer's debug key, SHA-1 `EF:59:27:F5:6D:AC:A7:58:90:DD:DF:48:49:CA:4E:3C:4F:D6:66:7C`
 - `Fitness Squad Android (upload key)`: SHA-1 `30:25:16:5B:21:2E:85:77:BF:E0:B7:D9:5B:8B:1D:16:00:BA:94:57`
 - `Fitness Squad Android (Google Play key)`: SHA-1 `9B:4D:6A:19:95:2C:61:0C:EE:56:A2:53:8E:25:E9:09:F2:00:CD:77`
-- Google Play lists two more keys for this app (Play Console > Protected with Play > App signing), which may sign the app on
-  some phones: a "previous" key `69:4F:CD:7D:6B:BF:43:FE:29:C4:68:47:EC:71:12:E7:91:4A:0E:D1` and a post-quantum key
-  `FB:E5:8D:58:F9:19:CE:BC:9F:33:FF:E4:81:0F:1E:D0:D2:7C:1D:2E`. Each needs its own Android client too.
+- `Fitness Squad Android (Google Play previous key)`: SHA-1 `69:4F:CD:7D:6B:BF:43:FE:29:C4:68:47:EC:71:12:E7:91:4A:0E:D1`
+- `Fitness Squad Android (Google Play post-quantum key)`: SHA-1 `FB:E5:8D:58:F9:19:CE:BC:9F:33:FF:E4:81:0F:1E:D0:D2:7C:1D:2E`
+
+Google Play lists all three of its keys under Protected with Play > App signing. Any of them may sign the app on a phone.
 
 ## Google Play: internal testing checklist
 
