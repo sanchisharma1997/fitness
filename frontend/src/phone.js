@@ -2,13 +2,22 @@
 // Firebase, and steps and workouts from Health Connect or Apple Health. On the website `inApp` is false, nothing here runs and the
 // plugins are never downloaded.
 import { reactive, watch } from 'vue'
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, SystemBars } from '@capacitor/core'
 import { api, session } from './api'
 import { myZone, todayYmd } from './clock'
 
 export const inApp = Capacitor.isNativePlatform()
 export const platform = Capacitor.getPlatform() // android | ios | web
 export const healthName = platform === 'ios' ? 'Apple Health' : 'Health Connect'
+
+// ---------- the phone's own bars ----------
+
+// The top of every page is a strong colour, so the clock and battery are white. The buttons at the bottom follow our tabs.
+export function phoneBars(dark) {
+  if (!inApp) return
+  SystemBars.setStyle({ bar: 'StatusBar', style: 'DARK' }).catch(() => {}) // "DARK" means light icons for a dark bar
+  SystemBars.setStyle({ bar: 'NavigationBar', style: dark ? 'DARK' : 'LIGHT' }).catch(() => {})
+}
 
 // ---------- signing in ----------
 

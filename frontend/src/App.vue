@@ -4,7 +4,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, session } from './api'
 import { mine } from './myWater'
 import { APP_NAME } from './brand'
+import { useTheme } from 'vuetify'
 import { checkPush } from './push'
+import { phoneBars } from './phone'
 import WiggleDrop from './components/WiggleDrop.vue'
 import ZoneCheck from './components/ZoneCheck.vue'
 import { todayYmd } from './clock'
@@ -51,6 +53,9 @@ onBeforeUnmount(() => {
 })
 watch(() => session.token, (t) => t && checkPush().catch(() => {}), { immediate: true })
 watch(() => route.path, checkUnread)
+
+const theme = useTheme()
+watch(() => theme.global.current.value.dark, phoneBars, { immediate: true })
 
 // Coming back to an app left open overnight, or changing time zone, starts the page again on the right day
 const fresh = ref(0)
