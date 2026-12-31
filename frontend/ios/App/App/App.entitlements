@@ -2,9 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Notifications. TestFlight and App Store builds use Apple's production push service. -->
+	<!-- Notifications. TestFlight and App Store builds use Apple's production push service, builds from Xcode the test one. -->
 	<key>aps-environment</key>
-	<string>production</string>
+	<string>$(APS_ENVIRONMENT)</string>
+	<!-- Invite links open in the app. The site vouches for it: apple_links() in backend/app/main.py. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:fitness-410166582326.europe-west1.run.app</string>
+	</array>
 	<!-- Apple Health. No clinical records, no background delivery: the app reads when it opens. -->
 	<key>com.apple.developer.healthkit</key>
 	<true/>

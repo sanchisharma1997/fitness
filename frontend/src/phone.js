@@ -9,6 +9,8 @@ import { myZone, todayYmd } from './clock'
 export const inApp = Capacitor.isNativePlatform()
 export const platform = Capacitor.getPlatform() // android | ios | web
 export const healthName = platform === 'ios' ? 'Apple Health' : 'Health Connect'
+// What this build of the app can do, as it says itself: capacitor.config.js on Android, MainViewController.swift on iPhones
+const can = (what) => new RegExp(` ${what}\\b`).test(navigator.userAgent.split('FitnessSquadApp')[1] || '')
 
 // ---------- the phone's own bars ----------
 
@@ -16,6 +18,7 @@ export const healthName = platform === 'ios' ? 'Apple Health' : 'Health Connect'
 export function phoneBars(dark) {
   if (!inApp) return
   SystemBars.setStyle({ bar: 'StatusBar', style: 'DARK' }).catch(() => {}) // "DARK" means light icons for a dark bar
+  if (platform !== 'android') return // an iPhone has no such buttons, and would use this for its clock
   SystemBars.setStyle({ bar: 'NavigationBar', style: dark ? 'DARK' : 'LIGHT' }).catch(() => {})
 }
 
@@ -28,7 +31,7 @@ let google = null
 // Google's own account picker on the phone. Gives the same kind of ID token the website's button does.
 // An iPhone needs its own client ID as well. The token is still made out to the website's, so the server checks both alike.
 export async function phoneGoogleSignIn({ google_client_id: webClientId, google_ios_client_id: iOSClientId }) {
-  if (platform === 'ios' && !iOSClientId) throw new Error("Google sign-in isn't set up for iPhones yet.")
+  if (platform === 'ios' && !(iOSClientId && can('google'))) throw new Error("Google sign-in isn't set up for iPhones yet.")
   const { SocialLogin } = await import('@capgo/capacitor-social-login')
   if (!google) {
     await SocialLogin.initialize({ google: platform === 'ios'
@@ -60,7 +63,7 @@ const TOKEN = 'fs-app-push-token' // this phone's Firebase address, to remove it
 const OFF = 'fs-app-push-off' // they switched notifications off in the app
 
 const pushModule = () => import('@capacitor/push-notifications')
-const pushReady = platform !== 'android' || / push\b/.test(navigator.userAgent.split('FitnessSquadApp')[1] || '') // see capacitor.config.js
+const pushReady = can('push') // it was built with Firebase's settings file
 const NOT_READY = "Notifications aren't ready in this version of the app yet."
 let listening = false
 
@@ -142,7 +145,7 @@ export function phoneSignedOut(token) {
 
 const HEALTH = 'fs-health-on' // they connected it in this app
 // Android keeps a workout's distance apart from the workout. The first version of the app may not ask for it.
-const DISTANCE = platform === 'android' && / v[2-9]\b/.test(navigator.userAgent.split('FitnessSquadApp')[1] || '')
+const DISTANCE = platform === 'android' && can('v[2-9]')
 const READ = ['steps', 'workouts', ...(DISTANCE ? ['distance'] : [])] // only these; the app never writes anything
 const healthModule = () => import('@capgo/capacitor-health')
 
@@ -289,7 +292,10 @@ async function openLinks(App, router) {
     const here = String(url || '').startsWith(location.origin + '/') && inviteIn(url)
     if (here) router.push(here)
   }
-  App.addListener('appUrlOpen', ({ url }) => open(url))
+  App.addListener('appUrlOpen', ({ url }) => {
+    sessionStorage.setItem(OPENED, url) // an iPhone also gives this one as the link it was started with
+    open(url)
+  })
   const first = (await App.getLaunchUrl())?.url
   if (first && sessionStorage.getItem(OPENED) !== first) {
     sessionStorage.setItem(OPENED, first)

@@ -2,10 +2,12 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app import health_sync, phone, push, reminders
+from app import health_sync, main, phone, push, reminders
 from app.db import SessionLocal
+from app.main import app
 from app.models import (AppDevice, ChallengeEvent, ChatMessage, Friendship, Goal, Invite, Membership, SyncedWorkout, User,
                         Workout)
 from app.workout_library import KINDS
@@ -317,3 +319,16 @@ def test_a_distance_that_comes_later_is_filled_in_once(new_person, today):
     assert [w.get("distance_km") for w in workouts_on(p, day)] == [5.2, None]
     assert sum(w["minutes"] for w in workouts_on(p, day)) == 70
     assert "distance_km" not in workouts_on(other, day)[0]
+
+
+def test_iphones_learn_which_app_opens_invite_links(monkeypatch):
+    client = TestClient(app)
+    where = "/.well-known/apple-app-site-association"
+    for unset in ("", "not a team"):
+        monkeypatch.setattr(main, "APPLE_TEAM_ID", unset)
+        assert client.get(where).status_code == 404  # never the web page, which Apple can't read
+    monkeypatch.setattr(main, "APPLE_TEAM_ID", "ABCDE12345")
+    r = client.get(where)
+    assert r.headers["content-type"] == "application/json"
+    [detail] = r.json()["applinks"]["details"]
+    assert detail == {"appIDs": ["ABCDE12345.com.fitnesssquad.app"], "components": [{"/": "/join/*"}, {"/": "/invite/*"}]}

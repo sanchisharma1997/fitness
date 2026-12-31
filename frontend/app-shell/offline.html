@@ -13,6 +13,10 @@
       button { font: inherit; font-weight: 700; border: 0; border-radius: 99px; padding: 12px 28px; background: #0a78c8; color: #fff; }
       .drop { font-size: 48px; }
     </style>
+    <script>
+      // This page is light, so the clock and battery are dark again. The app sets its own colour when it's back.
+      try { window.Capacitor?.nativePromise('SystemBars', 'setStyle', { style: 'LIGHT' }).catch(() => {}) } catch { /* fine */ }
+    </script>
   </head>
   <body>
     <div class="card">

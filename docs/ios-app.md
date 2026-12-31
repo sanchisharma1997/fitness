@@ -1,13 +1,15 @@
 # The iPhone app
 
 The iPhone app is the same Capacitor app as Android (`frontend/capacitor.config.js`): it opens the live site and adds
-Google sign-in on the phone, notifications, and steps and workouts from Apple Health. Nobody here has a Mac, so it is
-built on a GitHub cloud Mac (`.github/workflows/ios.yml`) and installed through **TestFlight**, for our own group only
-(internal testing: up to 100 people, no Apple review).
+Google sign-in on the phone, notifications, and steps and workouts from Apple Health. It is built on a
+GitHub cloud Mac (`.github/workflows/ios.yml`) and installed through **TestFlight**, for our own group only (internal
+testing: up to 100 people, no Apple review). On a Mac with Xcode 27 it also runs in the iOS Simulator (below).
 
 | Where | What |
 |---|---|
 | `frontend/ios/` | The Xcode project. Made once with `npx cap add ios`; `npx cap sync ios` refreshes the plugins. |
+| `frontend/ios/App/App/MainViewController.swift` | The app's one screen: tells the website what this build can do, and turns on swiping back. |
+| `scripts/ios-build.sh` | Builds for the simulator on a Mac. |
 | `frontend/ios/App/fastlane/Fastfile` | Signs the app and uploads it to TestFlight. Runs on the cloud Mac only. |
 | `.github/workflows/ios.yml` | Runs by hand (Actions tab) or on an `ios-v*` tag. Never on a push to main. |
 | `scripts/ios-icons.py` | Makes the icon and launch screen from `frontend/public/icon-512.png`. |
@@ -23,8 +25,8 @@ The Apple Developer account is an **individual** one (US$99 a year; Apple shows 
    (photo ID, legal name, two-factor sign-in on the Apple Account). Approval can take a couple of days.
 2. The account holder, in App Store Connect > Users and Access: invites whoever runs the builds as **Admin**. They can do the rest.
 3. developer.apple.com > Certificates, Identifiers & Profiles > **Identifiers** > + > App IDs > App:
-   description `Fitness Squad`, explicit bundle ID **`com.fitnesssquad.app`**. Tick **HealthKit** and
-   **Push Notifications**. Note the **Team ID** (top right, 10 characters).
+   description `Fitness Squad`, explicit bundle ID **`com.fitnesssquad.app`**. Tick **HealthKit**,
+   **Push Notifications** and **Associated Domains** (signing fails if one is missing). Note the **Team ID** (top right, 10 characters).
 4. Same page > **Keys** > +: name `Fitness Squad push`, tick **Apple Push Notifications service (APNs)**.
    Download the `.p8` (only possible once), note its Key ID. Keep it safe, never in the repo. It goes to Firebase later.
 5. App Store Connect > Apps > + > New App: iOS, name `Fitness Squad` (it must be unique on the App Store; have a second
@@ -37,7 +39,9 @@ The Apple Developer account is an **individual** one (US$99 a year; Apple shows 
 8. Google Cloud, project `finhub-510316` > APIs & Services > Credentials > Create credentials > OAuth client ID >
    **iOS**, bundle ID `com.fitnesssquad.app`. Note the client ID (`…apps.googleusercontent.com`). It isn't secret.
    Put it in **two** places: the GitHub variable in step 9, and a Cloud Run setting `GOOGLE_IOS_CLIENT_ID` on the
-   `fitness` service (the deploy doesn't set it). Without the second one, the app says sign-in isn't set up for iPhones.
+   `fitness` service (the deploy doesn't set it). If either is missing, the app says sign-in isn't set up for iPhones.
+   Both must be the same ID. **Done on 31 December 2026.**
+   In the same place, set `APPLE_TEAM_ID` (step 3, not a secret either): with it, invite links open in the app.
 9. GitHub secrets on this repo > Settings > Secrets and variables > Actions
    (collaborators can add repository secrets):
 
@@ -84,14 +88,44 @@ daily caps still apply. iPhones never say whether someone refused access: no dat
 
 ## Camera, location and invite links
 
-Barcode scanning and GPS runs are website features; `Info.plist` holds the texts iPhones show when they ask. Opening
-invite links in the iPhone app still needs an `apple-app-site-association` file with the Team ID and the Associated
-Domains capability. Until then people paste the link on the sign-in page.
+Barcode scanning and GPS runs are website features; `Info.plist` holds the texts iPhones show when they ask.
 
-## Debugging without a Mac
+Invite links (`/join/...`, `/invite/...`) open in the app once the Cloud Run setting `APPLE_TEAM_ID` is there: the site
+then answers Apple at `/.well-known/apple-app-site-association` (`apple_links()` in `backend/app/main.py`), the iPhone's
+version of Android's `assetlinks.json`. Apple keeps a copy, so allow up to a day, and reinstall the app if a link still opens
+in Safari. Until then people paste the link on the sign-in page.
+
+## Compared with Android
+
+| | Android 1.2 | iPhone |
+|---|---|---|
+| Google sign-in | Credential Manager | Google's own sheet. A build without the client ID says so instead of closing. |
+| Notifications | Firebase | Same, once `GoogleService-Info.plist` is in the build. Until then the app says they aren't ready. |
+| Steps and workouts | Health Connect | Apple Health. A workout carries its own distance, so there is no separate distance permission. |
+| Invite links | `assetlinks.json` | `apple-app-site-association`, needs `APPLE_TEAM_ID` (above) |
+| Barcode scanning, GPS runs | Website features | Same. iPhones ask about location twice: once for the app, once for the page inside it, and the second question comes back each time the app restarts. Avoiding it needs a location plugin. |
+| White clock and icons on the coloured pages | Yes | Yes |
+| Going back | Back button | Swipe from the left edge |
+| Offline page, icon, launch screen | Yes | Yes |
+| Phones without GPS or a camera | Marked optional in the manifest | Not needed: every iPhone has both |
+
+The app tells the website what the build can do at the end of its browser name: `FitnessSquadApp v2 push google`
+(`push` only with the Firebase file, `google` only with the client ID). `can()` in `frontend/src/phone.js` reads it.
+
+## In the simulator (a Mac with Xcode 27, Node 24 and Docker)
+
+```bash
+scripts/ios-build.sh debug    # opens the live site
+scripts/ios-build.sh test     # opens a copy of the app on http://localhost:8093 (scripts/android-local.sh starts one)
+```
+
+Put `GOOGLE_IOS_CLIENT_ID=...` in front to turn on Google sign-in. `DEV_LOGIN=1` on the local copy adds a test sign-in.
+The first build downloads and compiles Google's libraries and takes several minutes. The simulator has only a test-pattern
+camera and no real notifications; Features > Location imitates GPS, and the Health app lets you add steps and workouts by hand.
+
+## Debugging
 
 - Most problems are in the website itself: reproduce them in Chrome on Windows, or in the Android app with
   `chrome://inspect`.
 - TestFlight > Feedback and Crashes in App Store Connect: testers can send screenshots, and crashes are reported.
-- Safari's Web Inspector needs a Mac. Only if an iPhone-only bug can't be found otherwise, rent a cloud Mac by the
-  hour (paid: ask first).
+- On a Mac: Safari > Develop > the simulator or a connected iPhone shows the page's console (builds from Xcode only).

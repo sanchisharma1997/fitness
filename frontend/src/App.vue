@@ -91,6 +91,7 @@ onBeforeUnmount(() => {
           <v-badge :model-value="unread > 0" :content="unread > 99 ? '99+' : unread" color="accent"><v-icon icon="mdi-message-text" size="26" /></v-badge>
         </v-btn>
       </header>
+      <div v-else-if="!inChat" class="topgap" /> <!-- signed out: keeps the page clear of the phone's clock and camera -->
       <ZoneCheck v-if="showNav && !inChat" @switched="zoneChanged" />
       <RouterView :key="inChat ? route.path : `page-${fresh}`" />
       <div v-if="!inChat" style="height: 24px"></div>
@@ -110,6 +111,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .topbar { position: sticky; top: 0; z-index: 1000; display: flex; align-items: center; gap: 8px; padding: calc(var(--bar-top) + 4px) 8px 4px 16px; background: rgb(var(--zone)); color: #fff; transition: background .35s; }
+.topgap { position: sticky; top: 0; z-index: 1000; height: var(--bar-top); background: rgb(var(--zone)); }
 .logo { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font: 600 21px/1.1 Fredoka, sans-serif; }
 /* It takes the room its icons and words need, then adds the phone's own bar underneath */
 .tabs { position: sticky; bottom: 0; z-index: 1000; display: flex; padding: 7px 4px calc(var(--bar-bottom) + 7px); background: rgb(var(--v-theme-surface)); box-shadow: 0 -2px 14px rgba(11, 60, 100, .12); }

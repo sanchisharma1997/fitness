@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import random
+import re
 import secrets
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -751,6 +752,21 @@ def run_reminders(x_task_key: str = Header(""), db: Session = Depends(get_db)):
 @app.get("/api/health")
 def health():
     return {"ok": True}
+
+
+# iPhones ask the site which app may open its invite links (Android's answer is the file assetlinks.json). The answer
+# names the Apple team, which is a setting on Cloud Run: docs/ios-app.md. Not a secret. Until it's set, links open in Safari.
+APPLE_TEAM_ID = os.getenv("APPLE_TEAM_ID", "").strip()
+
+
+@app.get("/.well-known/apple-app-site-association", include_in_schema=False)
+def apple_links():
+    if not re.fullmatch(r"[A-Z0-9]{10}", APPLE_TEAM_ID):
+        raise HTTPException(404)
+    return {"applinks": {"details": [{
+        "appIDs": [f"{APPLE_TEAM_ID}.com.fitnesssquad.app"],
+        "components": [{"/": "/join/*"}, {"/": "/invite/*"}],
+    }]}}
 
 
 # ---------- serve the built Vue app ----------

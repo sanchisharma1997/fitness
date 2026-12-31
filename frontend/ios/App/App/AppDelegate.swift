@@ -7,11 +7,12 @@ import FirebaseMessaging
 // phone, not Apple's raw one. Firebase's settings file (GoogleService-Info.plist) is never in the repo: the build
 // copies it into App/firebase/. Without it Firebase stays off and the page is told notifications aren't ready.
 class AppDelegate: NSObject, UIApplicationDelegate {
+    static let firebaseSettings = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist", inDirectory: "firebase")
+        .flatMap { FirebaseOptions(contentsOfFile: $0) }
     private var firebaseReady = false
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        if let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist", inDirectory: "firebase"),
-           let options = FirebaseOptions(contentsOfFile: path) {
+        if let options = Self.firebaseSettings {
             FirebaseApp.configure(options: options)
             firebaseReady = true
         }
